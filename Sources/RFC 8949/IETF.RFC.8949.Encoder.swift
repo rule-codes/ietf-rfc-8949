@@ -28,20 +28,25 @@ extension IETF.RFC.`8949` {
         switch value {
         case .unsigned(let n):
             head(major: 0, argument: n, to: &bytes)
+
         case .negative(let n):
             head(major: 1, argument: n, to: &bytes)
+
         case .bytes(let content):
             head(major: 2, argument: UInt64(content.count), to: &bytes)
             bytes += content
+
         case .text(let text):
             let content = Array(text.utf8)
             head(major: 3, argument: UInt64(content.count), to: &bytes)
             bytes += content
+
         case .array(let items):
             head(major: 4, argument: UInt64(items.count), to: &bytes)
             for item in items {
                 append(item, to: &bytes, serialization: serialization)
             }
+
         case .map(let pairs):
             head(major: 5, argument: UInt64(pairs.count), to: &bytes)
             switch serialization {
@@ -50,6 +55,7 @@ extension IETF.RFC.`8949` {
                     append(pair.key, to: &bytes, serialization: serialization)
                     append(pair.value, to: &bytes, serialization: serialization)
                 }
+
             case .deterministic:
                 let encoded = pairs.map { pair in
                     (key: encode(pair.key, serialization: serialization), value: pair.value)
@@ -59,21 +65,27 @@ extension IETF.RFC.`8949` {
                     append(pair.value, to: &bytes, serialization: serialization)
                 }
             }
+
         case .tagged(let tag, let item):
             head(major: 6, argument: tag, to: &bytes)
             append(item, to: &bytes, serialization: serialization)
+
         case .bool(let flag):
             bytes.append(flag ? 0xf5 : 0xf4)
+
         case .null:
             bytes.append(0xf6)
+
         case .undefined:
             bytes.append(0xf7)
+
         case .simple(let simple):
             if simple < 24 {
                 bytes.append(0xe0 | simple)
             } else {
                 bytes += [0xf8, simple]
             }
+
         case .float(let number):
             float(number, to: &bytes)
         }
@@ -84,14 +96,18 @@ extension IETF.RFC.`8949` {
         switch argument {
         case 0..<24:
             bytes.append(type | UInt8(argument))
+
         case 24...0xff:
             bytes += [type | 24, UInt8(argument)]
+
         case 0x100...0xffff:
             bytes.append(type | 25)
             bigEndian(argument, count: 2, to: &bytes)
+
         case 0x1_0000...0xffff_ffff:
             bytes.append(type | 26)
             bigEndian(argument, count: 4, to: &bytes)
+
         default:
             bytes.append(type | 27)
             bigEndian(argument, count: 8, to: &bytes)

@@ -74,6 +74,7 @@ extension IETF.RFC.`8949`.Decoder {
         switch info {
         case 0..<24:
             return .definite(major: major, argument: UInt64(info))
+
         case 24...27:
             let count = 1 << Int(info - 24)
             var argument: UInt64 = 0
@@ -85,8 +86,10 @@ extension IETF.RFC.`8949`.Decoder {
                 throw .invalidSimple(UInt8(argument), at: start)
             }
             return .definite(major: major, argument: argument)
+
         case 28...30:
             throw .reservedAdditionalInformation(Int(info), at: start)
+
         default:
             switch major {
             case 2, 3, 4, 5: return .indefinite(major: major)
@@ -162,12 +165,16 @@ extension IETF.RFC.`8949`.Decoder {
             switch major {
             case 0:
                 return .unsigned(argument)
+
             case 1:
                 return .negative(argument)
+
             case 2:
                 return .bytes(Array(try content(try length(argument, at: start), at: &cursor)))
+
             case 3:
                 return .text(try text(try content(try length(argument, at: start), at: &cursor), at: start))
+
             case 4:
                 guard depth < maximumDepth else { throw .depth(at: start) }
                 let count = try length(argument, at: start)
@@ -178,6 +185,7 @@ extension IETF.RFC.`8949`.Decoder {
                     items.append(try item(at: &cursor, depth: depth + 1))
                 }
                 return .array(items)
+
             case 5:
                 guard depth < maximumDepth else { throw .depth(at: start) }
                 let count = try length(argument, at: start)
@@ -192,15 +200,18 @@ extension IETF.RFC.`8949`.Decoder {
                     pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(at: &cursor, depth: depth + 1)))
                 }
                 return .map(pairs)
+
             case 6:
                 guard depth < maximumDepth else { throw .depth(at: start) }
                 return .tagged(argument, try item(at: &cursor, depth: depth + 1))
+
             default:
                 let info = bytes[start] & 0x1f
                 switch info {
                 case 25: return .float(IETF.RFC.`8949`.Half.double(UInt16(argument)))
                 case 26: return .float(Double(Float(bitPattern: UInt32(argument))))
                 case 27: return .float(Double(bitPattern: argument))
+
                 default:
                     switch argument {
                     case 20: return .bool(false)

@@ -14,6 +14,7 @@ extension IETF.RFC.`8949`.Half {
         switch exponent {
         case 0:
             return Double(sign: sign, exponent: -24, significand: mantissa)
+
         case 31:
             guard half & 0x3ff == 0 else {
                 let bits: UInt64 =
@@ -22,6 +23,7 @@ extension IETF.RFC.`8949`.Half {
                 return Double(bitPattern: bits)
             }
             return sign == .minus ? -.infinity : .infinity
+
         default:
             return Double(sign: sign, exponent: exponent - 25, significand: mantissa + 1024)
         }
