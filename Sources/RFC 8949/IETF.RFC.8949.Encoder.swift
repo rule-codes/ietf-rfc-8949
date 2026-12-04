@@ -115,7 +115,7 @@ extension IETF.RFC.`8949` {
     }
 
     private static func bigEndian(_ value: UInt64, count: Int, to bytes: inout [UInt8]) {
-        for index in (0..<count).reversed() {
+        (0..<count).reversed().forEach { index in
             bytes.append(UInt8(truncatingIfNeeded: value >> (8 * UInt64(index))))
         }
     }
