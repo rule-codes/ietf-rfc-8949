@@ -12,20 +12,26 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "RFC 8949", targets: ["RFC 8949"])
+        .library(name: "IETF RFC 8949", targets: ["IETF RFC 8949"])
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main")
+        .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
     ],
     targets: [
         .target(
-            name: "RFC 8949",
-            dependencies: [.product(name: "IETF RFC", package: "ietf-rfc")]
+            name: "IETF RFC 8949",
+            dependencies: [
+                .product(name: "IETF RFC", package: "ietf-rfc"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Ordinal", package: "ordinal"),
+            ]
         ),
         .testTarget(
-            name: "RFC 8949 Tests",
+            name: "IETF RFC 8949 Tests",
             dependencies: [
-                .target(name: "RFC 8949")
+                .target(name: "IETF RFC 8949")
             ]
         ),
     ],

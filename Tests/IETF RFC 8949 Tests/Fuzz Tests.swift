@@ -1,4 +1,4 @@
-import RFC_8949
+import IETF_RFC_8949
 import Testing
 
 struct Fuzzing: RandomNumberGenerator {
@@ -23,7 +23,11 @@ struct `Fuzz Tests` {
     func `random bytes are decoded or refused, never crash`() {
         var random = Fuzzing(state: 0x5eed)
         for _ in 0..<50_000 {
-            _ = try? IETF.RFC.`8949`.decode(random.bytes(upTo: 64))
+            do throws(IETF.RFC.`8949`.Error) {
+                _ = try IETF.RFC.`8949`.decode(random.bytes(upTo: 64))
+            } catch {
+                continue
+            }
         }
     }
 

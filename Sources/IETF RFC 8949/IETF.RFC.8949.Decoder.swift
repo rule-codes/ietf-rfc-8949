@@ -1,3 +1,6 @@
+public import Cardinal
+public import Ordinal
+
 extension IETF.RFC.`8949` {
 
     /// Reads CBOR data items one after another from a byte buffer.
@@ -11,31 +14,58 @@ extension IETF.RFC.`8949` {
         public let bytes: [UInt8]
 
         /// The offset of the next byte to read.
-        public private(set) var position: Int
+        public private(set) var position: Ordinal
 
         /// How deep arrays, maps and tags may nest.
-        public let maximumDepth: Int
+        public let maximumDepth: Cardinal
 
-        public init(_ bytes: [UInt8], position: Int = 0, maximumDepth: Int = 64) {
-            precondition(position >= 0 && position <= bytes.count)
+        public init(_ bytes: [UInt8], position: Ordinal = .zero, maximumDepth: Cardinal = 64) {
+            precondition(Int(exactly: position).map { $0 <= bytes.count } == true)
             self.bytes = bytes
             self.position = position
             self.maximumDepth = maximumDepth
         }
-
-        /// Whether every byte has been read.
-        public var isAtEnd: Bool { position == bytes.count }
     }
+}
+
+extension IETF.RFC.`8949`.Decoder {
+
+    @available(*, deprecated, message: "rewrite: IETF.RFC.`8949`.Decoder($0, position: Ordinal(UInt($1)), maximumDepth: Cardinal(UInt(clamping: $2)))")
+    @_disfavoredOverload
+    public init(_ bytes: [UInt8], position: Int, maximumDepth: Int) {
+        self.init(bytes, position: Ordinal(UInt(position)), maximumDepth: Cardinal(UInt(clamping: maximumDepth)))
+    }
+
+    @available(*, deprecated, message: "rewrite: IETF.RFC.`8949`.Decoder($0, position: Ordinal(UInt($1)))")
+    @_disfavoredOverload
+    public init(_ bytes: [UInt8], position: Int) {
+        self.init(bytes, position: Ordinal(UInt(position)))
+    }
+
+    @available(*, deprecated, message: "rewrite: IETF.RFC.`8949`.Decoder($0, maximumDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    public init(_ bytes: [UInt8], maximumDepth: Int) {
+        self.init(bytes, maximumDepth: Cardinal(UInt(clamping: maximumDepth)))
+    }
+
+    /// Whether every byte has been read.
+    public var isAtEnd: Bool { Int(exactly: position) == bytes.count }
 }
 
 extension IETF.RFC.`8949` {
 
     /// The one data item `bytes` holds, with nothing after it.
-    public static func decode(_ bytes: [UInt8], maximumDepth: Int = 64) throws(IETF.RFC.`8949`.Error) -> Value {
+    public static func decode(_ bytes: [UInt8], maximumDepth: Cardinal = 64) throws(IETF.RFC.`8949`.Error) -> Value {
         var decoder = Decoder(bytes, maximumDepth: maximumDepth)
         let value = try decoder.decode()
-        guard decoder.isAtEnd else { throw .trailingBytes(at: decoder.position) }
+        guard decoder.isAtEnd else { throw .trailingBytes(at: Int(bitPattern: decoder.position)) }
         return value
+    }
+
+    @available(*, deprecated, message: "rewrite: decode($0, maximumDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    public static func decode(_ bytes: [UInt8], maximumDepth: Int) throws(IETF.RFC.`8949`.Error) -> Value {
+        try decode(bytes, maximumDepth: Cardinal(UInt(clamping: maximumDepth)))
     }
 }
 
@@ -45,9 +75,9 @@ extension IETF.RFC.`8949`.Decoder {
     ///
     /// When it throws, `position` is unchanged.
     public mutating func decode() throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
-        var cursor = position
+        var cursor = Int(bitPattern: position)
         let value = try item(at: &cursor, depth: 0)
-        position = cursor
+        position = Ordinal(UInt(cursor))
         return value
     }
 }
@@ -139,7 +169,7 @@ extension IETF.RFC.`8949`.Decoder {
                 return .text(try text(joined[...], at: start))
 
             case 4:
-                guard depth < maximumDepth else { throw .depth(at: start) }
+                guard depth < Int(clamping: maximumDepth) else { throw .depth(at: start) }
                 var items: [IETF.RFC.`8949`.Value] = []
                 while true {
                     if try isBreak(at: &cursor) { break }
@@ -148,7 +178,7 @@ extension IETF.RFC.`8949`.Decoder {
                 return .array(items)
 
             default:
-                guard depth < maximumDepth else { throw .depth(at: start) }
+                guard depth < Int(clamping: maximumDepth) else { throw .depth(at: start) }
                 var pairs: [IETF.RFC.`8949`.Pair] = []
                 var keys: Set<IETF.RFC.`8949`.Value> = []
                 while true {
@@ -176,7 +206,7 @@ extension IETF.RFC.`8949`.Decoder {
                 return .text(try text(try content(try length(argument, at: start), at: &cursor), at: start))
 
             case 4:
-                guard depth < maximumDepth else { throw .depth(at: start) }
+                guard depth < Int(clamping: maximumDepth) else { throw .depth(at: start) }
                 let count = try length(argument, at: start)
                 guard count <= bytes.count - cursor else { throw .truncated(at: bytes.count) }
                 var items: [IETF.RFC.`8949`.Value] = []
@@ -187,7 +217,7 @@ extension IETF.RFC.`8949`.Decoder {
                 return .array(items)
 
             case 5:
-                guard depth < maximumDepth else { throw .depth(at: start) }
+                guard depth < Int(clamping: maximumDepth) else { throw .depth(at: start) }
                 let count = try length(argument, at: start)
                 guard count <= (bytes.count - cursor) / 2 else { throw .truncated(at: bytes.count) }
                 var pairs: [IETF.RFC.`8949`.Pair] = []
@@ -202,7 +232,7 @@ extension IETF.RFC.`8949`.Decoder {
                 return .map(pairs)
 
             case 6:
-                guard depth < maximumDepth else { throw .depth(at: start) }
+                guard depth < Int(clamping: maximumDepth) else { throw .depth(at: start) }
                 return .tagged(argument, try item(at: &cursor, depth: depth + 1))
 
             default:
