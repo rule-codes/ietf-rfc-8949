@@ -1,12 +1,10 @@
 extension IETF.RFC.`8949` {
 
-    /// IEEE 754 half precision, converted by hand so that it works where `Float16` is unavailable (Appendix D).
     enum Half {}
 }
 
 extension IETF.RFC.`8949`.Half {
 
-    /// The value of the half-precision bits `half`.
     static func double(_ half: UInt16) -> Double {
         let exponent = Int(half >> 10 & 0x1f)
         let mantissa = Double(half & 0x3ff)
@@ -29,7 +27,6 @@ extension IETF.RFC.`8949`.Half {
         }
     }
 
-    /// The half-precision bits that hold `value` exactly, or `nil` when none do. NaN is not handled here.
     static func bits(_ value: Double) -> UInt16? {
         let sign: UInt16 = value.sign == .minus ? 0x8000 : 0
         let magnitude = value.magnitude

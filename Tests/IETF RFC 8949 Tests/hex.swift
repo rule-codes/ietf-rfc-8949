@@ -1,4 +1,3 @@
-/// The bytes a hexadecimal string spells, two digits per byte.
 func hex(_ string: String) -> [UInt8] {
     let digits = Array(string.utf8)
     precondition(digits.count.isMultiple(of: 2))

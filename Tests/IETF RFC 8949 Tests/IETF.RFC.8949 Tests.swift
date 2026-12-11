@@ -7,15 +7,12 @@ extension IETF.RFC.`8949` {
 
         struct Vector: Sendable, CustomTestStringConvertible {
             let hex: String
-            /// `nil` for a NaN, which is checked with `isNaN`.
             let expected: IETF.RFC.`8949`.Value?
             let roundtrip: Bool
 
             var testDescription: String { hex }
         }
 
-        /// Appendix A, as published in the machine-readable form at github.com/cbor/test-vectors, less 0xf818
-        /// (simple(24)): that file follows RFC 7049, and RFC 8949 section 3.3 makes the item not well-formed.
         static let appendixA: [Vector] = [
             Vector(hex: "00", expected: .unsigned(0), roundtrip: true),
             Vector(hex: "01", expected: .unsigned(1), roundtrip: true),

@@ -1,29 +1,21 @@
 extension IETF.RFC.`8949` {
 
-    /// How an item is written.
     public enum Serialization: Sendable, Hashable {
 
-        /// Preferred serialization (section 4.1): every argument in its shortest head, every float in the shortest
-        /// of half, single and double precision that keeps its value, NaN as 0xf97e00, and everything of definite
-        /// length. Map pairs keep their order.
         case preferred
 
-        /// Core deterministic encoding (section 4.2.1): preferred serialization, with every map's pairs sorted by
-        /// the bytewise lexicographic order of their keys' encodings.
         case deterministic
     }
 }
 
 extension IETF.RFC.`8949` {
 
-    /// The encoding of `value`.
     public static func encode(_ value: Value, serialization: Serialization = .preferred) -> [UInt8] {
         var bytes: [UInt8] = []
         append(value, to: &bytes, serialization: serialization)
         return bytes
     }
 
-    /// Appends the encoding of `value` to `bytes`.
     public static func append(_ value: Value, to bytes: inout [UInt8], serialization: Serialization = .preferred) {
         switch value {
         case .unsigned(let n):

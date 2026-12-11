@@ -3,20 +3,12 @@ public import Ordinal
 
 extension IETF.RFC.`8949` {
 
-    /// Reads CBOR data items one after another from a byte buffer.
-    ///
-    /// Every item read is well-formed (section 3 and Appendix F) and valid in the generic sense of section 5.3:
-    /// text strings are UTF-8, and no map repeats a key. Tag contents are not checked against what their tag
-    /// requires.
     public struct Decoder: Sendable {
 
-        /// The bytes being read.
         public let bytes: [UInt8]
 
-        /// The offset of the next byte to read.
         public private(set) var position: Ordinal
 
-        /// How deep arrays, maps and tags may nest.
         public let maximumDepth: Cardinal
 
         public init(_ bytes: [UInt8], position: Ordinal = .zero, maximumDepth: Cardinal = 64) {
@@ -48,13 +40,11 @@ extension IETF.RFC.`8949`.Decoder {
         self.init(bytes, maximumDepth: Cardinal(UInt(clamping: maximumDepth)))
     }
 
-    /// Whether every byte has been read.
     public var isAtEnd: Bool { Int(exactly: position) == bytes.count }
 }
 
 extension IETF.RFC.`8949` {
 
-    /// The one data item `bytes` holds, with nothing after it.
     public static func decode(_ bytes: [UInt8], maximumDepth: Cardinal = 64) throws(IETF.RFC.`8949`.Error) -> Value {
         var decoder = Decoder(bytes, maximumDepth: maximumDepth)
         let value = try decoder.decode()
@@ -71,9 +61,6 @@ extension IETF.RFC.`8949` {
 
 extension IETF.RFC.`8949`.Decoder {
 
-    /// The next data item; `position` moves past it.
-    ///
-    /// When it throws, `position` is unchanged.
     public mutating func decode() throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
         var cursor = Int(bitPattern: position)
         let value = try item(at: &cursor, depth: 0)
@@ -255,7 +242,6 @@ extension IETF.RFC.`8949`.Decoder {
         }
     }
 
-    /// Whether the next byte is a break code, consuming it when it is.
     private func isBreak(at cursor: inout Int) throws(IETF.RFC.`8949`.Error) -> Bool {
         guard cursor < bytes.count else { throw .truncated(at: cursor) }
         guard bytes[cursor] == 0xff else { return false }
