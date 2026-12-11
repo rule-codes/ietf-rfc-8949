@@ -238,3 +238,29 @@ extension IETF.RFC.`8949` {
         }
     }
 }
+
+extension IETF.RFC.`8949`.Test {
+
+    @Test
+    func `what a tag requires of its content is not checked`() throws {
+        #expect(try IETF.RFC.`8949`.decode(hex("c000")) == .tagged(0, .unsigned(0)))
+        #expect(try IETF.RFC.`8949`.decode(hex("c26161")) == .tagged(2, .text("a")))
+    }
+
+    @Test
+    func `every NaN is written as f97e00`() {
+        let negative = -Double.nan
+        let payload = Double(nan: 0x1234, signaling: false)
+        let signaling = Double.signalingNaN
+        for number in [Double.nan, negative, payload, signaling] {
+            #expect(IETF.RFC.`8949`.encode(.float(number)) == hex("f97e00"))
+        }
+    }
+
+    @Test
+    func `two floats are equal when their bits are`() {
+        #expect(IETF.RFC.`8949`.Value.float(0.0) != .float(-0.0))
+        #expect(IETF.RFC.`8949`.Value.float(.nan) == .float(.nan))
+        #expect(IETF.RFC.`8949`.Value.float(1.5) == .float(1.5))
+    }
+}
