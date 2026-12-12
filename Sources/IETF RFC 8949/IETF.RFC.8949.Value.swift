@@ -1,6 +1,6 @@
 extension IETF.RFC.`8949` {
 
-    public indirect enum Value: Sendable {
+    public enum Value: Sendable {
 
         case unsigned(UInt64)
 
@@ -14,7 +14,7 @@ extension IETF.RFC.`8949` {
 
         case map([Pair])
 
-        case tagged(UInt64, Value)
+        indirect case tagged(UInt64, Value)
 
         case bool(Bool)
 
