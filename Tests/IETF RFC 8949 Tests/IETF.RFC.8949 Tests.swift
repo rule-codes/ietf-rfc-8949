@@ -179,7 +179,7 @@ extension IETF.RFC.`8949` {
             let nested = [UInt8](repeating: 0x81, count: 64) + [0x00]
             #expect(throws: Never.self) { try IETF.RFC.`8949`.decode(nested) }
             #expect(throws: IETF.RFC.`8949`.Error.depth(at: 64)) { try IETF.RFC.`8949`.decode([0x81] + nested) }
-            #expect(throws: IETF.RFC.`8949`.Error.depth(at: 2)) { try IETF.RFC.`8949`.decode(nested, maximumDepth: 2) }
+            #expect(throws: IETF.RFC.`8949`.Error.depth(at: 2)) { try IETF.RFC.`8949`.decode(nested, depth: 2) }
         }
 
         @Test
