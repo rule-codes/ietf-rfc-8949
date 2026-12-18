@@ -248,6 +248,18 @@ extension IETF.RFC.`8949`.Test {
     }
 
     @Test
+    func `a decoder that throws leaves its position unchanged`() throws {
+        var decoder = IETF.RFC.`8949`.Decoder(hex("0183"))
+        _ = try decoder.decode()
+        #expect(decoder.position == 1)
+        #expect(throws: IETF.RFC.`8949`.Error.truncated(at: 2)) { try decoder.decode() }
+        #expect(decoder.position == 1)
+        var malformed = IETF.RFC.`8949`.Decoder(hex("8201f8"))
+        #expect(throws: IETF.RFC.`8949`.Error.self) { try malformed.decode() }
+        #expect(malformed.position == 0)
+    }
+
+    @Test
     func `every NaN is written as f97e00`() {
         let negative = -Double.nan
         let payload = Double(nan: 0x1234, signaling: false)
