@@ -4,6 +4,13 @@ Use this package to read or write CBOR, the binary data format of RFC 8949 that 
 
 Class: standard.
 
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+## Install
+
+- `.package(url: "https://github.com/rule-codes/ietf-rfc-8949", branch: "main")`
+- `.product(name: "IETF RFC 8949", package: "ietf-rfc-8949")`
+
 ## Products
 
 - `IETF RFC 8949` (library)
