@@ -129,7 +129,7 @@ extension IETF.RFC.`8949`.Decoder {
                     joined += try content(count, at: &cursor)
                 }
                 if major == 2 { return .bytes(joined) }
-                return .text(try text(joined[...], at: start))
+                return .text(try text(joined[0...], at: start))
 
             case 4:
                 guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
@@ -225,3 +225,6 @@ extension IETF.RFC.`8949`.Decoder {
         return true
     }
 }
+
+extension IETF.RFC.`8949`.Decoder: Swift.Equatable {}
+extension IETF.RFC.`8949`.Decoder: Swift.Hashable {}

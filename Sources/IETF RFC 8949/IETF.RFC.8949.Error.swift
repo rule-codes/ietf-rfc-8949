@@ -1,6 +1,6 @@
 extension IETF.RFC.`8949` {
 
-    public enum Error: Swift.Error, Sendable, Equatable {
+    public enum Error: Swift.Error, Equatable {
 
         case truncated(at: Int)
 
@@ -23,3 +23,5 @@ extension IETF.RFC.`8949` {
         case trailingBytes(at: Int)
     }
 }
+
+extension IETF.RFC.`8949`.Error: Swift.Hashable {}
