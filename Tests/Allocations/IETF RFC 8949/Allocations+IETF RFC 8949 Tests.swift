@@ -12,5 +12,13 @@
                 Benchmark.consume(IETF.RFC.`8949`.Value(dictionaryLiteral: (key, value)))
             }
         }
+
+        @Test
+        func `IETF RFC 8949 half floats counted by hand`() {
+            let half = IETF.RFC.`8949`.Half(bitPattern: 0x3e00)
+            Self.record("Swift.Double.init(_:)", expected: 0) {
+                Benchmark.consume(Double(half))
+            }
+        }
     }
 #endif

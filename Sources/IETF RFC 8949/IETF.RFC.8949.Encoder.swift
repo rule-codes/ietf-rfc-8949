@@ -19,28 +19,25 @@ extension IETF.RFC.`8949` {
     public static func append(_ value: Value, to bytes: inout [UInt8], serialization: Serialization = .preferred) {
         switch value {
         case .unsigned(let n):
-            head(major: 0, argument: n, to: &bytes)
+            append(head: .unsigned(Argument(n)), to: &bytes)
 
         case .negative(let n):
-            head(major: 1, argument: n, to: &bytes)
+            append(head: .negative(Argument(n)), to: &bytes)
 
         case .bytes(let content):
-            head(major: 2, argument: UInt64(content.count), to: &bytes)
-            bytes += content
+            append(bytes: content, to: &bytes)
 
         case .text(let text):
-            let content = Array(text.utf8)
-            head(major: 3, argument: UInt64(content.count), to: &bytes)
-            bytes += content
+            append(text: text, to: &bytes)
 
         case .array(let items):
-            head(major: 4, argument: UInt64(items.count), to: &bytes)
+            append(head: .array(.definite(Argument(UInt64(items.count)))), to: &bytes)
             for item in items {
                 append(item, to: &bytes, serialization: serialization)
             }
 
         case .map(let pairs):
-            head(major: 5, argument: UInt64(pairs.count), to: &bytes)
+            append(head: .map(.definite(Argument(UInt64(pairs.count)))), to: &bytes)
             switch serialization {
             case .preferred:
                 for pair in pairs {
@@ -59,71 +56,46 @@ extension IETF.RFC.`8949` {
             }
 
         case .tagged(let tag, let item):
-            head(major: 6, argument: tag, to: &bytes)
+            append(head: .tag(Argument(tag)), to: &bytes)
             append(item, to: &bytes, serialization: serialization)
 
         case .bool(let flag):
-            bytes.append(flag ? 0xf5 : 0xf4)
+            append(head: .simple(flag ? 21 : 20), to: &bytes)
 
         case .null:
-            bytes.append(0xf6)
+            append(head: .simple(22), to: &bytes)
 
         case .undefined:
-            bytes.append(0xf7)
+            append(head: .simple(23), to: &bytes)
 
         case .simple(let simple):
-            if simple < 24 {
-                bytes.append(0xe0 | simple)
-            } else {
-                bytes += [0xf8, simple]
-            }
+            append(head: .simple(simple), to: &bytes)
 
         case .float(let number):
-            float(number, to: &bytes)
+            append(head: Token(shortest: number), to: &bytes)
+        }
+    }
+}
+
+extension IETF.RFC.`8949` {
+
+    public static func append(head token: Token, to bytes: inout [UInt8]) {
+        let (initial, argument) = token.head
+        bytes.append(initial)
+        let information = initial & 0x1f
+        guard (24...27).contains(information) else { return }
+        for index in (0..<1 << Int(information - 24)).reversed() {
+            bytes.append(UInt8(truncatingIfNeeded: argument >> (8 * UInt64(index))))
         }
     }
 
-    private static func head(major: UInt8, argument: UInt64, to bytes: inout [UInt8]) {
-        let type = major << 5
-        switch argument {
-        case 0..<24:
-            bytes.append(type | UInt8(argument))
-
-        case 24...0xff:
-            bytes += [type | 24, UInt8(argument)]
-
-        case 0x100...0xffff:
-            bytes.append(type | 25)
-            bigEndian(argument, count: 2, to: &bytes)
-
-        case 0x1_0000...0xffff_ffff:
-            bytes.append(type | 26)
-            bigEndian(argument, count: 4, to: &bytes)
-
-        default:
-            bytes.append(type | 27)
-            bigEndian(argument, count: 8, to: &bytes)
-        }
+    public static func append(bytes content: some Swift.Collection<UInt8>, to bytes: inout [UInt8]) {
+        append(head: .bytes(.definite(Argument(UInt64(content.count)))), to: &bytes)
+        bytes.append(contentsOf: content)
     }
 
-    private static func bigEndian(_ value: UInt64, count: Int, to bytes: inout [UInt8]) {
-        for index in (0..<count).reversed() {
-            bytes.append(UInt8(truncatingIfNeeded: value >> (8 * UInt64(index))))
-        }
-    }
-
-    private static func float(_ number: Double, to bytes: inout [UInt8]) {
-        if number.isNaN {
-            bytes += [0xf9, 0x7e, 0x00]
-        } else if let half = Half.bits(number) {
-            bytes.append(0xf9)
-            bigEndian(UInt64(half), count: 2, to: &bytes)
-        } else if Double(Float(number)).bitPattern == number.bitPattern {
-            bytes.append(0xfa)
-            bigEndian(UInt64(Float(number).bitPattern), count: 4, to: &bytes)
-        } else {
-            bytes.append(0xfb)
-            bigEndian(number.bitPattern, count: 8, to: &bytes)
-        }
+    public static func append(text: some StringProtocol, to bytes: inout [UInt8]) {
+        append(head: .text(.definite(Argument(UInt64(text.utf8.count)))), to: &bytes)
+        bytes.append(contentsOf: text.utf8)
     }
 }

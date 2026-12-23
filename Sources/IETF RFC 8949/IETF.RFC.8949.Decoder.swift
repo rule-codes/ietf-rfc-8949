@@ -38,191 +38,137 @@ extension IETF.RFC.`8949` {
 extension IETF.RFC.`8949`.Decoder {
 
     public mutating func decode() throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
-        var cursor = Int(bitPattern: position)
-        let value = try item(at: &cursor, depth: 0)
-        position = Ordinal(UInt(cursor))
+        var reader = IETF.RFC.`8949`.Reader(bytes, cursor: Int(bitPattern: position), depth: depth)
+        let value = try item(from: &reader)
+        position = reader.position
         return value
     }
 }
 
 extension IETF.RFC.`8949`.Decoder {
 
-    private enum Head {
-        case definite(major: UInt8, argument: UInt64)
-        case indefinite(major: UInt8)
-        case stop
+    private func token(from reader: inout IETF.RFC.`8949`.Reader) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Token {
+        guard case .token(let token) = try reader.next() else { throw .truncated(at: bytes.count) }
+        return token
     }
 
-    private func byte(at cursor: inout Int) throws(IETF.RFC.`8949`.Error) -> UInt8 {
-        guard cursor < bytes.count else { throw .truncated(at: cursor) }
-        defer { cursor += 1 }
-        return bytes[cursor]
+    private func item(from reader: inout IETF.RFC.`8949`.Reader) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
+        let start = reader.offset
+        return try item(try token(from: &reader), at: start, from: &reader)
     }
 
-    private func head(at cursor: inout Int) throws(IETF.RFC.`8949`.Error) -> Head {
-        let start = cursor
-        let initial = try byte(at: &cursor)
-        let major = initial >> 5
-        let info = initial & 0x1f
-        switch info {
-        case 0..<24:
-            return .definite(major: major, argument: UInt64(info))
+    private func item(
+        _ token: IETF.RFC.`8949`.Token,
+        at start: Int,
+        from reader: inout IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
+        switch token {
+        case .unsigned(let argument): return .unsigned(argument.value)
+        case .negative(let argument): return .negative(argument.value)
+        case .bytes(let length): return .bytes(Array(try string(length, at: start, from: &reader)))
 
-        case 24...27:
-            let count = 1 << Int(info - 24)
-            var argument: UInt64 = 0
-            for _ in 0..<count {
-                let next = try byte(at: &cursor)
-                argument = argument << 8 | UInt64(next)
+        case .text(let length):
+            guard let text = String(validating: try string(length, at: start, from: &reader), as: UTF8.self) else {
+                throw .invalidUTF8(at: start)
             }
-            if major == 7, info == 24, argument < 32 {
-                throw .invalidSimple(UInt8(argument), at: start)
-            }
-            return .definite(major: major, argument: argument)
+            return .text(text)
 
-        case 28...30:
-            throw .reservedAdditionalInformation(Int(info), at: start)
+        case .array(let length): return .array(try items(length, at: start, from: &reader))
+        case .map(let length): return .map(try pairs(length, at: start, from: &reader))
+        case .tag(let argument): return .tagged(argument.value, try item(from: &reader))
+        case .simple(20): return .bool(false)
+        case .simple(21): return .bool(true)
+        case .simple(22): return .null
+        case .simple(23): return .undefined
+        case .simple(let simple): return .simple(simple)
+        case .half(let half): return .float(Double(half))
+        case .single(let number): return .float(Double(number))
+        case .double(let number): return .float(number)
+        case .break: throw .unexpectedIndefinite(at: start)
+        }
+    }
 
-        default:
-            switch major {
-            case 2, 3, 4, 5: return .indefinite(major: major)
-            case 7: return .stop
-            default: throw .unexpectedIndefinite(at: start)
+    private func count(
+        _ argument: IETF.RFC.`8949`.Argument,
+        of size: Int,
+        at start: Int,
+        in reader: borrowing IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> Int {
+        guard let count = Int(exactly: argument.value) else { throw .length(at: start) }
+        guard count <= reader.unread / size else { throw .truncated(at: bytes.count) }
+        return count
+    }
+
+    private func string(
+        _ length: IETF.RFC.`8949`.Length,
+        at start: Int,
+        from reader: inout IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> ArraySlice<UInt8> {
+        guard case .indefinite = length else { return try content(length, at: start, from: &reader) }
+        var joined: ArraySlice<UInt8> = []
+        while true {
+            let start = reader.offset
+            switch try token(from: &reader) {
+            case .bytes(let length), .text(let length): joined += try content(length, at: start, from: &reader)
+            default: return joined
             }
         }
     }
 
-    private func length(_ argument: UInt64, at start: Int) throws(IETF.RFC.`8949`.Error) -> Int {
-        guard argument <= UInt64(Int.max) else { throw .length(at: start) }
-        return Int(argument)
+    private func content(
+        _ length: IETF.RFC.`8949`.Length,
+        at start: Int,
+        from reader: inout IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> ArraySlice<UInt8> {
+        guard case .definite(let argument) = length, try count(argument, of: 1, at: start, in: reader) > 0,
+            case .content(let content) = try reader.next()
+        else { return [] }
+        return content
     }
 
-    private func content(_ count: Int, at cursor: inout Int) throws(IETF.RFC.`8949`.Error) -> ArraySlice<UInt8> {
-        guard bytes.count - cursor >= count else { throw .truncated(at: bytes.count) }
-        defer { cursor += count }
-        return bytes[cursor..<(cursor + count)]
-    }
-
-    private func text(_ slice: ArraySlice<UInt8>, at start: Int) throws(IETF.RFC.`8949`.Error) -> String {
-        guard let text = String(validating: slice, as: UTF8.self) else { throw .invalidUTF8(at: start) }
-        return text
-    }
-
-    private func item(at cursor: inout Int, depth: Int) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
-        let start = cursor
-        switch try head(at: &cursor) {
-        case .stop:
-            throw .unexpectedIndefinite(at: start)
-
-        case .indefinite(let major):
-            switch major {
-            case 2, 3:
-                var joined: [UInt8] = []
-                while true {
-                    let chunkStart = cursor
-                    let chunk = try head(at: &cursor)
-                    if case .stop = chunk { break }
-                    guard case .definite(let chunkMajor, let argument) = chunk, chunkMajor == major else {
-                        throw .invalidChunk(at: chunkStart)
-                    }
-                    let count = try length(argument, at: chunkStart)
-                    joined += try content(count, at: &cursor)
-                }
-                if major == 2 { return .bytes(joined) }
-                return .text(try text(joined[0...], at: start))
-
-            case 4:
-                guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
-                var items: [IETF.RFC.`8949`.Value] = []
-                while true {
-                    if try isBreak(at: &cursor) { break }
-                    items.append(try item(at: &cursor, depth: depth + 1))
-                }
-                return .array(items)
-
-            default:
-                guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
-                var pairs: [IETF.RFC.`8949`.Pair] = []
-                var keys: Set<IETF.RFC.`8949`.Value> = []
-                while true {
-                    if try isBreak(at: &cursor) { break }
-                    let keyStart = cursor
-                    let key = try item(at: &cursor, depth: depth + 1)
-                    guard keys.insert(key).inserted else { throw .duplicateKey(at: keyStart) }
-                    pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(at: &cursor, depth: depth + 1)))
-                }
-                return .map(pairs)
-            }
-
-        case .definite(let major, let argument):
-            switch major {
-            case 0:
-                return .unsigned(argument)
-
-            case 1:
-                return .negative(argument)
-
-            case 2:
-                return .bytes(Array(try content(try length(argument, at: start), at: &cursor)))
-
-            case 3:
-                return .text(try text(try content(try length(argument, at: start), at: &cursor), at: start))
-
-            case 4:
-                guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
-                let count = try length(argument, at: start)
-                guard count <= bytes.count - cursor else { throw .truncated(at: bytes.count) }
-                var items: [IETF.RFC.`8949`.Value] = []
-                items.reserveCapacity(count)
-                for _ in 0..<count {
-                    items.append(try item(at: &cursor, depth: depth + 1))
-                }
-                return .array(items)
-
-            case 5:
-                guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
-                let count = try length(argument, at: start)
-                guard count <= (bytes.count - cursor) / 2 else { throw .truncated(at: bytes.count) }
-                var pairs: [IETF.RFC.`8949`.Pair] = []
-                pairs.reserveCapacity(count)
-                var keys: Set<IETF.RFC.`8949`.Value> = []
-                for _ in 0..<count {
-                    let keyStart = cursor
-                    let key = try item(at: &cursor, depth: depth + 1)
-                    guard keys.insert(key).inserted else { throw .duplicateKey(at: keyStart) }
-                    pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(at: &cursor, depth: depth + 1)))
-                }
-                return .map(pairs)
-
-            case 6:
-                guard depth < Int(clamping: self.depth) else { throw .depth(at: start) }
-                return .tagged(argument, try item(at: &cursor, depth: depth + 1))
-
-            default:
-                let info = bytes[start] & 0x1f
-                switch info {
-                case 25: return .float(IETF.RFC.`8949`.Half.double(UInt16(argument)))
-                case 26: return .float(Double(Float(bitPattern: UInt32(argument))))
-                case 27: return .float(Double(bitPattern: argument))
-
-                default:
-                    switch argument {
-                    case 20: return .bool(false)
-                    case 21: return .bool(true)
-                    case 22: return .null
-                    case 23: return .undefined
-                    default: return .simple(UInt8(argument))
-                    }
-                }
-            }
+    private func items(
+        _ length: IETF.RFC.`8949`.Length,
+        at start: Int,
+        from reader: inout IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> [IETF.RFC.`8949`.Value] {
+        var items: [IETF.RFC.`8949`.Value] = []
+        var remaining = Int.max
+        if case .definite(let argument) = length {
+            remaining = try count(argument, of: 1, at: start, in: reader)
+            items.reserveCapacity(remaining)
         }
+        while remaining > 0 {
+            let start = reader.offset
+            let token = try token(from: &reader)
+            if case .break = token { break }
+            items.append(try item(token, at: start, from: &reader))
+            remaining -= 1
+        }
+        return items
     }
 
-    private func isBreak(at cursor: inout Int) throws(IETF.RFC.`8949`.Error) -> Bool {
-        guard cursor < bytes.count else { throw .truncated(at: cursor) }
-        guard bytes[cursor] == 0xff else { return false }
-        cursor += 1
-        return true
+    private func pairs(
+        _ length: IETF.RFC.`8949`.Length,
+        at start: Int,
+        from reader: inout IETF.RFC.`8949`.Reader
+    ) throws(IETF.RFC.`8949`.Error) -> [IETF.RFC.`8949`.Pair] {
+        var pairs: [IETF.RFC.`8949`.Pair] = []
+        var keys: Set<IETF.RFC.`8949`.Value> = []
+        var remaining = Int.max
+        if case .definite(let argument) = length {
+            remaining = try count(argument, of: 2, at: start, in: reader)
+            pairs.reserveCapacity(remaining)
+        }
+        while remaining > 0 {
+            let start = reader.offset
+            let token = try token(from: &reader)
+            if case .break = token { break }
+            let key = try item(token, at: start, from: &reader)
+            guard keys.insert(key).inserted else { throw .duplicateKey(at: start) }
+            pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(from: &reader)))
+            remaining -= 1
+        }
+        return pairs
     }
 }
 

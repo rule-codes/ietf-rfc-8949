@@ -1,0 +1,88 @@
+import IETF_RFC_8949
+import Testing
+
+@Suite
+struct `IETF.RFC.8949.Token Tests` {
+
+    private func written(_ token: IETF.RFC.`8949`.Token) -> [UInt8] {
+        var bytes: [UInt8] = []
+        IETF.RFC.`8949`.append(head: token, to: &bytes)
+        return bytes
+    }
+
+    @Test
+    func `an integer is written in the width asked for`() throws {
+        #expect(written(.unsigned(try #require(IETF.RFC.`8949`.Argument(1, width: .immediate)))) == hex("01"))
+        #expect(written(.unsigned(try #require(IETF.RFC.`8949`.Argument(1, width: .one)))) == hex("1801"))
+        #expect(written(.unsigned(try #require(IETF.RFC.`8949`.Argument(1, width: .two)))) == hex("190001"))
+        #expect(written(.unsigned(try #require(IETF.RFC.`8949`.Argument(1, width: .four)))) == hex("1a00000001"))
+        #expect(written(.negative(try #require(IETF.RFC.`8949`.Argument(1, width: .eight)))) == hex("3b0000000000000001"))
+    }
+
+    @Test
+    func `an argument takes the shortest width unless told, and none too narrow`() {
+        let limits: [(UInt64, IETF.RFC.`8949`.Width, IETF.RFC.`8949`.Width)] = [
+            (23, .immediate, .one), (0xff, .one, .two), (0xffff, .two, .four), (0xffff_ffff, .four, .eight),
+        ]
+        for (limit, width, next) in limits {
+            #expect(IETF.RFC.`8949`.Argument(limit).width == width)
+            #expect(IETF.RFC.`8949`.Argument(limit, width: width)?.value == limit)
+            #expect(IETF.RFC.`8949`.Argument(limit + 1).width == next)
+            #expect(IETF.RFC.`8949`.Argument(limit + 1, width: width) == nil)
+        }
+        #expect(IETF.RFC.`8949`.Argument(.max, width: .eight) == IETF.RFC.`8949`.Argument(.max))
+    }
+
+    @Test
+    func `heads and strings are appended without a value`() throws {
+        var bytes: [UInt8] = []
+        IETF.RFC.`8949`.append(head: .array(.definite(.init(2))), to: &bytes)
+        IETF.RFC.`8949`.append(head: .tag(.init(24)), to: &bytes)
+        IETF.RFC.`8949`.append(bytes: [1, 2], to: &bytes)
+        IETF.RFC.`8949`.append(head: .map(.definite(.init(1))), to: &bytes)
+        IETF.RFC.`8949`.append(text: "\u{fc}", to: &bytes)
+        IETF.RFC.`8949`.append(head: .simple(22), to: &bytes)
+        #expect(bytes == hex("82d818420102a162c3bcf6"))
+        #expect(try IETF.RFC.`8949`.decode(bytes) == [.tagged(24, .bytes([1, 2])), ["\u{fc}": .null]])
+    }
+
+    @Test
+    func `an indefinite length item is written as its start, chunks and break`() throws {
+        var bytes: [UInt8] = []
+        IETF.RFC.`8949`.append(head: .array(.indefinite), to: &bytes)
+        IETF.RFC.`8949`.append(head: .text(.indefinite), to: &bytes)
+        IETF.RFC.`8949`.append(text: "strea", to: &bytes)
+        IETF.RFC.`8949`.append(text: "ming", to: &bytes)
+        IETF.RFC.`8949`.append(head: .break, to: &bytes)
+        IETF.RFC.`8949`.append(head: .break, to: &bytes)
+        #expect(bytes == hex("9f7f657374726561646d696e67ffff"))
+        #expect(try IETF.RFC.`8949`.decode(bytes) == ["streaming"])
+    }
+
+    @Test
+    func `a float keeps the width it is given`() {
+        #expect(written(.half(.init(bitPattern: 0x3e00))) == hex("f93e00"))
+        #expect(written(.single(1.5)) == hex("fa3fc00000"))
+        #expect(written(.double(1.5)) == hex("fb3ff8000000000000"))
+        #expect(IETF.RFC.`8949`.Token(shortest: 1.5) == .half(.init(bitPattern: 0x3e00)))
+        #expect(IETF.RFC.`8949`.Token(shortest: 100_000) == .single(100_000))
+        #expect(IETF.RFC.`8949`.Token(shortest: 1.1) == .double(1.1))
+    }
+
+    @Test
+    func `every half that is a number is the same half after a double`() {
+        for bits in UInt16.min ... .max {
+            let half = IETF.RFC.`8949`.Half(bitPattern: bits)
+            let number = Double(half)
+            #expect(IETF.RFC.`8949`.Half(exactly: number) == (number.isNaN ? nil : half))
+        }
+    }
+
+    @Test
+    func `two tokens are equal when their bytes are`() {
+        let tokens: Set<IETF.RFC.`8949`.Token> = [
+            .single(.nan), .single(.nan), .double(0), .double(-0.0), .array(.indefinite), .array(.definite(.init(0))), .break, .simple(20), .unsigned(.init(20)),
+        ]
+        #expect(tokens.count == 8)
+    }
+}
