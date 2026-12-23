@@ -1,0 +1,150 @@
+import IETF_RFC_8949
+import IETF_RFC_8949_Standard_Library_Integration
+import Testing
+
+@Suite struct `IETF.RFC.8949.Value.Encoder Tests` {
+
+    private typealias CBOR = IETF.RFC.`8949`
+
+    private class Animal: Codable {
+        var name: String
+
+        init(name: String) { self.name = name }
+    }
+
+    private final class Dog: Animal {
+        var age: Int
+
+        enum CodingKeys: CodingKey { case age }
+
+        init(name: String, age: Int) {
+            self.age = age
+            super.init(name: name)
+        }
+
+        required init(from decoder: any Swift.Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            age = try container.decode(Int.self, forKey: .age)
+            try super.init(from: container.superDecoder())
+        }
+
+        override func encode(to encoder: any Swift.Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(age, forKey: .age)
+            try super.encode(to: container.superEncoder())
+        }
+    }
+
+    private struct Tree: Codable, Equatable {
+        var children: [Tree] = []
+    }
+
+    @Test
+    func `a superclass is written under its own key`() throws {
+        let bytes = try CBOR.encode(Dog(name: "a", age: 2))
+        #expect(try CBOR.decode(bytes) == ["age": 2, "super": ["name": "a"]])
+        let dog = try CBOR.decode(Dog.self, from: bytes)
+        #expect(dog.name == "a")
+        #expect(dog.age == 2)
+    }
+
+    @Test
+    func `nested containers of every kind are written`() throws {
+        struct Nested: Encodable {
+            func encode(to encoder: any Swift.Encoder) throws {
+                var list = encoder.unkeyedContainer()
+                try list.encodeNil()
+                var map = list.nestedContainer(keyedBy: CBORKey.self)
+                try map.encodeNil(forKey: .a)
+                var inner = map.nestedUnkeyedContainer(forKey: .b)
+                try inner.encode("x")
+                try 1.encode(to: list.superEncoder())
+            }
+
+            enum CBORKey: CodingKey { case a, b }
+        }
+        #expect(try CBOR.decode(CBOR.encode(Nested())) == [.null, ["a": .null, "b": ["x"]], 1])
+    }
+
+    @Test
+    func `the deterministic order is that of the encoded keys`() throws {
+        struct Keys: Encodable {
+            var aa = 1
+            var b = 2
+            var z = 3
+            var c = ["b": 1]
+        }
+        #expect(
+            try CBOR.encode(Keys(), serialization: .deterministic) == [
+                0xa4, 0x61, 0x62, 0x02, 0x61, 0x63, 0xa1, 0x61, 0x62, 0x01, 0x61, 0x7a, 0x03, 0x62, 0x61, 0x61, 0x01,
+            ]
+        )
+        #expect(
+            try CBOR.encode(Keys()) == [
+                0xa4, 0x62, 0x61, 0x61, 0x01, 0x61, 0x62, 0x02, 0x61, 0x7a, 0x03, 0x61, 0x63, 0xa1, 0x61, 0x62, 0x01,
+            ]
+        )
+    }
+
+    @Test
+    func `two keys written as one item are refused`() {
+        struct Clash: Encodable {
+            var a = 1
+            var b = 2
+
+            enum CodingKeys: String, CodingKey {
+                case a, b
+
+                var intValue: Int? { 1 }
+            }
+        }
+        #expect(throws: Never.self) { try CBOR.encode(Clash()) }
+        #expect {
+            try CBOR.encode(Clash(), keys: .integers)
+        } throws: { error in
+            guard case .invalidValue(_, let context) = error as? EncodingError else { return false }
+            return context.codingPath.map(\.stringValue) == ["b"]
+        }
+    }
+
+    @Test
+    func `what is written within a depth is read within it`() throws {
+        let tree = Tree(children: [Tree()])
+        let bytes = try CBOR.encode(tree, depth: 4)
+        #expect(try CBOR.decode(Tree.self, from: bytes, depth: 4) == tree)
+        #expect(throws: DecodingError.self) { try CBOR.decode(Tree.self, from: bytes, depth: 3) }
+        #expect(throws: EncodingError.self) { try CBOR.encode(tree, depth: 3) }
+        #expect(throws: EncodingError.self) { try CBOR.encode(1, representations: [.tagged(Int.self, 1)], depth: 0) }
+    }
+
+    @Test
+    func `an endless value is refused at the depth allowed`() {
+        struct Endless: Encodable {
+            func encode(to encoder: any Swift.Encoder) throws {
+                var list = encoder.unkeyedContainer()
+                try list.encode(Self())
+            }
+        }
+        #expect {
+            try CBOR.encode(Endless(), depth: 3)
+        } throws: { error in
+            guard case .invalidValue(_, let context) = error as? EncodingError else { return false }
+            return context.codingPath.count == 4
+        }
+    }
+
+    @Test
+    func `an error of the value itself is kept beneath an encoding error`() {
+        struct Failing: Encodable {
+            struct Cause: Swift.Error {}
+
+            func encode(to encoder: any Swift.Encoder) throws { throw Cause() }
+        }
+        #expect {
+            try CBOR.encode(["a": Failing()])
+        } throws: { error in
+            guard case .invalidValue(_, let context) = error as? EncodingError else { return false }
+            return context.underlyingError is Failing.Cause && context.codingPath.map(\.stringValue) == ["a"]
+        }
+    }
+}

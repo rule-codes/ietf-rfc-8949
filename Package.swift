@@ -12,7 +12,11 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "IETF RFC 8949", targets: ["IETF RFC 8949"])
+        .library(name: "IETF RFC 8949", targets: ["IETF RFC 8949"]),
+        .library(
+            name: "IETF RFC 8949 Standard Library Integration",
+            targets: ["IETF RFC 8949 Standard Library Integration"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main"),
@@ -28,10 +32,23 @@ let package = Package(
                 .product(name: "Ordinal", package: "ordinal"),
             ]
         ),
+        .target(
+            name: "IETF RFC 8949 Standard Library Integration",
+            dependencies: [
+                .target(name: "IETF RFC 8949")
+            ]
+        ),
         .testTarget(
             name: "IETF RFC 8949 Tests",
             dependencies: [
                 .target(name: "IETF RFC 8949")
+            ]
+        ),
+        .testTarget(
+            name: "IETF RFC 8949 Standard Library Integration Tests",
+            dependencies: [
+                .target(name: "IETF RFC 8949"),
+                .target(name: "IETF RFC 8949 Standard Library Integration"),
             ]
         ),
     ],
