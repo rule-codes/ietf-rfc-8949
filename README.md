@@ -10,10 +10,12 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/ietf-rfc-8949", branch: "main")`
 - `.product(name: "IETF RFC 8949", package: "ietf-rfc-8949")`
+- `.product(name: "IETF RFC 8949 Standard Library Integration", package: "ietf-rfc-8949")`
 
 ## Products
 
 - `IETF RFC 8949` (library)
+- `IETF RFC 8949 Standard Library Integration` (library)
 
 ## Platforms
 
@@ -28,8 +30,20 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 ### IETF_RFC_8949
 
 - `IETF.RFC.8949` (enum)
+- `IETF.RFC.8949.Argument` (struct)
 - `IETF.RFC.8949.Decoder` (struct)
 - `IETF.RFC.8949.Error` (enum)
+- `IETF.RFC.8949.Half` (struct)
+- `IETF.RFC.8949.Length` (enum)
 - `IETF.RFC.8949.Pair` (struct)
+- `IETF.RFC.8949.Reader` (struct)
+- `IETF.RFC.8949.Reader.Step` (enum)
 - `IETF.RFC.8949.Serialization` (enum)
+- `IETF.RFC.8949.Token` (enum)
 - `IETF.RFC.8949.Value` (enum)
+- `IETF.RFC.8949.Width` (enum)
+
+### IETF_RFC_8949_Standard_Library_Integration
+
+- `IETF.RFC.8949.Keys` (enum)
+- `IETF.RFC.8949.Representation` (struct)
