@@ -78,6 +78,29 @@ struct `IETF.RFC.8949.Token Tests` {
         }
     }
 
+    @Test(arguments: IETF.RFC.`8949`.Test.appendixA)
+    func `the first head of each Appendix A item is read alone as the reader reads it`(_ vector: IETF.RFC.`8949`.Test.Vector) throws {
+        let bytes = hex(vector.hex)
+        var reader = IETF.RFC.`8949`.Reader(bytes)
+        let step = try reader.next()
+        let end = Int(bitPattern: reader.position)
+        #expect(try step == .token(IETF.RFC.`8949`.Token(initial: bytes[0], argument: bytes[1..<end])))
+    }
+
+    @Test
+    func `a head alone refuses a wrong argument`() {
+        let refused: [(UInt8, [UInt8], IETF.RFC.`8949`.Error)] = [
+            (0x19, [1], .truncated(at: 2)),
+            (0x00, [1], .trailingBytes(at: 1)),
+            (0xf8, [31], .invalidSimple(31, at: 0)),
+            (0x1c, [], .reservedAdditionalInformation(28, at: 0)),
+            (0x1f, [], .unexpectedIndefinite(at: 0)),
+        ]
+        for (initial, argument, error) in refused {
+            #expect(throws: error) { try IETF.RFC.`8949`.Token(initial: initial, argument: argument[...]) }
+        }
+    }
+
     @Test
     func `two tokens are equal when their bytes are`() {
         let tokens: Set<IETF.RFC.`8949`.Token> = [

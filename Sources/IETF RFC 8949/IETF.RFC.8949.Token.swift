@@ -46,6 +46,41 @@ extension IETF.RFC.`8949`.Token {
 
 extension IETF.RFC.`8949`.Token {
 
+    static func width(of initial: UInt8) -> Int {
+        let information = initial & 0x1f
+        return (24...27).contains(information) ? 1 << Int(information - 24) : 0
+    }
+
+    public init(initial: UInt8, argument bytes: ArraySlice<UInt8>) throws(IETF.RFC.`8949`.Error) {
+        try self.init(initial: initial, argument: bytes, at: 0)
+    }
+
+    init(initial: UInt8, argument bytes: ArraySlice<UInt8>, at offset: Int) throws(IETF.RFC.`8949`.Error) {
+        let information = initial & 0x1f
+        let width = Self.width(of: initial)
+        guard bytes.count >= width else { throw .truncated(at: offset + 1 + bytes.count) }
+        guard bytes.count == width else { throw .trailingBytes(at: offset + 1 + width) }
+        var argument = UInt64(information)
+        switch information {
+        case 0..<24:
+            break
+
+        case 24...27:
+            argument = 0
+            for byte in bytes {
+                argument = argument << 8 | UInt64(byte)
+            }
+            if initial == 0xf8, argument < 32 { throw .invalidSimple(UInt8(argument), at: offset) }
+
+        case 28...30:
+            throw .reservedAdditionalInformation(Int(information), at: offset)
+
+        default:
+            if [0, 1, 6].contains(initial >> 5) { throw .unexpectedIndefinite(at: offset) }
+        }
+        self.init(initial: initial, argument: argument)
+    }
+
     init(initial: UInt8, argument value: UInt64) {
         let information = initial & 0x1f
         let argument = IETF.RFC.`8949`.Argument(information: information, value: value)

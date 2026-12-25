@@ -79,30 +79,10 @@ extension IETF.RFC.`8949`.Reader {
     private func head() throws(IETF.RFC.`8949`.Error) -> (token: IETF.RFC.`8949`.Token, end: Int)? {
         guard unread > 0 else { return nil }
         let initial = buffer[cursor]
-        let information = initial & 0x1f
-        var end = cursor + 1
-        var argument = UInt64(information)
-        switch information {
-        case 0..<24:
-            break
-
-        case 24...27:
-            let count = 1 << Int(information - 24)
-            guard buffer.count - end >= count else { return nil }
-            argument = 0
-            for byte in buffer[end..<end + count] {
-                argument = argument << 8 | UInt64(byte)
-            }
-            end += count
-            if initial == 0xf8, argument < 32 { throw .invalidSimple(UInt8(argument), at: offset) }
-
-        case 28...30:
-            throw .reservedAdditionalInformation(Int(information), at: offset)
-
-        default:
-            if [0, 1, 6].contains(initial >> 5) { throw .unexpectedIndefinite(at: offset) }
-        }
-        return (IETF.RFC.`8949`.Token(initial: initial, argument: argument), end)
+        let start = cursor + 1
+        let end = start + IETF.RFC.`8949`.Token.width(of: initial)
+        guard buffer.count >= end else { return nil }
+        return (try IETF.RFC.`8949`.Token(initial: initial, argument: buffer[start..<end], at: offset), end)
     }
 
     private mutating func enter(_ token: IETF.RFC.`8949`.Token) throws(IETF.RFC.`8949`.Error) {
