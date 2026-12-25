@@ -63,4 +63,12 @@ import Testing
             return context.codingPath.map(\.intValue) == [0]
         }
     }
+
+    @Test
+    func `the last representation of a type is the one used`() throws {
+        let forms: [CBOR.Representation] = [.tagged(Int.self, 100), .tagged(Int.self, 101)]
+        #expect(try CBOR.encode(1, representations: forms) == [0xd8, 0x65, 0x01])
+        #expect(try CBOR.decode(Int.self, from: [0xd8, 0x65, 0x01], representations: forms) == 1)
+        #expect(throws: DecodingError.self) { try CBOR.decode(Int.self, from: [0xd8, 0x64, 0x01], representations: forms) }
+    }
 }

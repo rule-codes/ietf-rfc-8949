@@ -147,4 +147,53 @@ import Testing
             return context.underlyingError is Failing.Cause && context.codingPath.map(\.stringValue) == ["a"]
         }
     }
+
+    private struct Widths: Encodable {
+        enum CodingKeys: CodingKey { case signed, unsigned, single, list, map, parent }
+
+        func encode(to encoder: any Swift.Encoder) throws {
+            #expect(encoder.userInfo.isEmpty)
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(-1 as Int128, forKey: .signed)
+            try container.encode(2 as UInt128, forKey: .unsigned)
+            var values = container.nestedUnkeyedContainer(forKey: .single)
+            var first = values.superEncoder().singleValueContainer()
+            var second = values.superEncoder().singleValueContainer()
+            try first.encode(-3 as Int128)
+            try second.encode(4 as UInt128)
+            var list = container.nestedUnkeyedContainer(forKey: .list)
+            try list.encode(5 as Int128)
+            try list.encode(6 as UInt128)
+            var inner = list.nestedUnkeyedContainer()
+            try inner.encode(7 as UInt128)
+            var map = container.nestedContainer(keyedBy: CodingKeys.self, forKey: .map)
+            try map.encode(8 as UInt128, forKey: .unsigned)
+            let parent = container.superEncoder(forKey: .parent)
+            var single = parent.singleValueContainer()
+            try single.encode(9 as UInt128)
+            #expect(
+                [
+                    container.codingPath, first.codingPath, second.codingPath, list.codingPath, inner.codingPath,
+                    map.codingPath, parent.codingPath, single.codingPath,
+                ].map { $0.map(\.stringValue) } == [
+                    [], ["single", "0"], ["single", "1"], ["list"], ["list", "2"], ["map"], ["parent"], ["parent"],
+                ]
+            )
+        }
+    }
+
+    @Test
+    func `every container writes both widest integers and names where it is`() throws {
+        #expect(
+            try CBOR.decode(CBOR.encode(Widths()))
+                == ["signed": -1, "unsigned": 2, "single": [-3, 4], "list": [5, 6, [7]], "map": ["unsigned": 8], "parent": 9]
+        )
+    }
+
+    @Test
+    func `the depth allowed counts the containers a representation gives`() throws {
+        let form = CBOR.Representation(Bool.self, encode: { _ in [["a": [1]]] }, decode: { _ in nil })
+        #expect(try CBOR.decode(CBOR.encode(true, representations: [form], depth: 3)) == [["a": [1]]])
+        #expect(throws: EncodingError.self) { try CBOR.encode(true, representations: [form], depth: 2) }
+    }
 }

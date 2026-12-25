@@ -111,4 +111,93 @@ import Testing
         }
         #expect { try CBOR.decode(Two.self, from: [0x81, 0x01]) } throws: { path($0) == ["1"] }
     }
+
+    private struct Widths: Decodable, Equatable {
+        var signed: Int128
+        var unsigned: UInt128
+        var single: [Int128]
+        var list: [UInt128]
+        var paths: [[String]]
+
+        enum CodingKeys: CodingKey { case signed, unsigned, single, list, parent }
+
+        enum Nested: CodingKey { case value }
+
+        init(signed: Int128, unsigned: UInt128, single: [Int128], list: [UInt128], paths: [[String]]) {
+            self.signed = signed
+            self.unsigned = unsigned
+            self.single = single
+            self.list = list
+            self.paths = paths
+        }
+
+        init(from decoder: any Swift.Decoder) throws {
+            #expect(decoder.userInfo.isEmpty)
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            signed = try container.decode(Int128.self, forKey: .signed)
+            unsigned = try container.decode(UInt128.self, forKey: .unsigned)
+            var values = try container.nestedUnkeyedContainer(forKey: .single)
+            #expect(values.count == 2)
+            let first = try values.superDecoder().singleValueContainer()
+            let second = try values.superDecoder().singleValueContainer()
+            single = [try first.decode(Int128.self), Int128(try second.decode(UInt128.self))]
+            var items = try container.nestedUnkeyedContainer(forKey: .list)
+            let direct = try items.decode(Int128.self)
+            let large = try items.decode(UInt128.self)
+            let map = try items.nestedContainer(keyedBy: Nested.self)
+            var inner = try items.nestedUnkeyedContainer()
+            list = [UInt128(direct), large, try map.decode(UInt128.self, forKey: .value), try inner.decode(UInt128.self)]
+            let parent = try container.superDecoder(forKey: .parent)
+            paths = [
+                container.codingPath, first.codingPath, second.codingPath, map.codingPath, inner.codingPath,
+                parent.codingPath, try parent.singleValueContainer().codingPath,
+            ].map { $0.map(\.stringValue) }
+        }
+    }
+
+    @Test
+    func `every container reads both widest integers and names where it is`() throws {
+        let item: CBOR.Value = ["signed": -1, "unsigned": 2, "single": [-3, 4], "list": [5, 6, ["value": 7], [8]], "parent": 9]
+        #expect(
+            try CBOR.decode(Widths.self, from: CBOR.encode(item))
+                == Widths(
+                    signed: -1,
+                    unsigned: 2,
+                    single: [-3, 4],
+                    list: [5, 6, 7, 8],
+                    paths: [[], ["single", "0"], ["single", "1"], ["list", "2"], ["list", "3"], ["parent"], ["parent"]]
+                )
+        )
+    }
+
+    @Test(
+        arguments: [
+            (["signed": "a"], ["signed"]),
+            (["signed": 1, "unsigned": -1], ["unsigned"]),
+            (["signed": 1, "unsigned": 1, "single": ["a", 1]], ["single", "0"]),
+            (["signed": 1, "unsigned": 1, "single": [1, -1]], ["single", "1"]),
+            (["signed": 1, "unsigned": 1, "single": [1, 1], "list": ["a"]], ["list", "0"]),
+            (["signed": 1, "unsigned": 1, "single": [1, 1], "list": [1, -1]], ["list", "1"]),
+            (["signed": 1, "unsigned": 1, "single": [1, 1], "list": [1, 1, 1]], ["list", "2"]),
+            (["signed": 1, "unsigned": 1, "single": [1, 1], "list": [1, 1, ["value": -1], [1]]], ["list", "2", "value"]),
+            (["signed": 1, "unsigned": 1, "single": [1, 1], "list": [1, 1, ["value": 1], 1]], ["list", "3"]),
+        ] as [(CBOR.Value, [String])]
+    )
+    private func `an integer or a container of the wrong kind is an error at its path`(item: CBOR.Value, expected: [String]) {
+        #expect { try CBOR.decode(Widths.self, from: CBOR.encode(item)) } throws: { path($0) == expected }
+    }
+
+    @Test
+    func `a key of a coding path can be made again from its text or its index`() throws {
+        #expect {
+            try CBOR.decode([Int].self, from: [0x81, 0x61, 0x61])
+        } throws: { error in
+            guard case .typeMismatch(_, let context) = error as? DecodingError, let key = context.codingPath.first else {
+                return false
+            }
+            let made = type(of: key)
+            return made.init(stringValue: "a")?.stringValue == "a" && made.init(stringValue: "a")?.intValue == nil
+                && made.init(intValue: 3)?.stringValue == "3" && made.init(intValue: 3)?.intValue == 3
+        }
+    }
 }

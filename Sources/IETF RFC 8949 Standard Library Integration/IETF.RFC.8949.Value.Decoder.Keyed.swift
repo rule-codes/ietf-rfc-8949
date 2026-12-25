@@ -11,7 +11,7 @@ extension IETF.RFC.`8949`.Value.Decoder {
         let decoder: IETF.RFC.`8949`.Value.Decoder
 
         init(pairs: [IETF.RFC.`8949`.Pair], decoder: IETF.RFC.`8949`.Value.Decoder) {
-            self.index = Dictionary(pairs.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+            self.index = Dictionary(uniqueKeysWithValues: pairs.map { ($0.key, $0.value) })
             self.allKeys = pairs.compactMap { decoder.rules.keys.key(Key.self, for: $0.key) }
             self.decoder = decoder
         }
