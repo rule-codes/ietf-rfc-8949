@@ -169,4 +169,24 @@ struct `IETF.RFC.8949.Reader Tests` {
             #expect(throws: IETF.RFC.`8949`.Error.depth(at: 2)) { try reader.next() }
         }
     }
+
+    @Test
+    func `items nested nine deep end where they close and leave the reader between items`() throws {
+        let bytes: [UInt8] = [0x82, 0x81, 0x9f, 0xa1, 0x00, 0x81, 0x81, 0xc1, 0x81, 0x81, 0x00, 0xff, 0x00]
+        var reader = IETF.RFC.`8949`.Reader(bytes)
+        var same = IETF.RFC.`8949`.Reader(bytes)
+        for _ in 0..<10 {
+            _ = try reader.next()
+            _ = try same.next()
+        }
+        #expect(reader == same)
+        #expect(reader.hashValue == same.hashValue)
+        #expect(!reader.isBetweenItems)
+        _ = try reader.next()
+        #expect(reader != same)
+        _ = try reader.next()
+        #expect(!reader.isAtEnd)
+        _ = try reader.next()
+        #expect(reader.isAtEnd)
+    }
 }

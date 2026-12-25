@@ -13,7 +13,7 @@ extension IETF.RFC.`8949` {
 
         private var dropped = 0
 
-        private var frames: [Frame] = []
+        private var frames = Frames()
 
         private var chunked: Token?
 
@@ -159,9 +159,9 @@ extension IETF.RFC.`8949`.Reader {
     }
 
     private mutating func endItem() {
-        while let index = frames.indices.last {
-            if let next = frames[index].afterItem {
-                frames[index] = next
+        while let frame = frames.last {
+            if let next = frame.afterItem {
+                frames.last = next
                 return
             }
             frames.removeLast()
