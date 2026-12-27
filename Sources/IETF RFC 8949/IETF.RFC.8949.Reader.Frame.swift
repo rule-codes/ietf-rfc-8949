@@ -25,9 +25,9 @@ extension IETF.RFC.`8949`.Reader.Frame {
 
     var afterItem: Self? {
         switch self {
-        case .array(let remaining): remaining == 1 ? nil : .array(remaining: remaining - 1)
+        case .array(let remaining): remaining > 1 ? .array(remaining: remaining - 1) : nil
         case .map(let remaining, isAtValue: false): .map(remaining: remaining, isAtValue: true)
-        case .map(let remaining, isAtValue: true): remaining == 1 ? nil : .map(remaining: remaining - 1, isAtValue: false)
+        case .map(let remaining, isAtValue: true): remaining > 1 ? .map(remaining: remaining - 1, isAtValue: false) : nil
         case .indefiniteArray: self
         case .indefiniteMap(let isAtValue): .indefiniteMap(isAtValue: !isAtValue)
         case .tag: nil

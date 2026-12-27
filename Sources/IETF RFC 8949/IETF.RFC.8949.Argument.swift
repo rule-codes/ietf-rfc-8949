@@ -35,7 +35,7 @@ extension IETF.RFC.`8949`.Argument {
 
     var information: UInt8 {
         switch width {
-        case .immediate: UInt8(value)
+        case .immediate: UInt8(truncatingIfNeeded: value)
         case .one: 24
         case .two: 25
         case .four: 26

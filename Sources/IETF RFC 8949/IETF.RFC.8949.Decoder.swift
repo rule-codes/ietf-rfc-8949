@@ -12,7 +12,6 @@ extension IETF.RFC.`8949` {
         public let depth: Cardinal
 
         public init(_ bytes: [UInt8], position: Ordinal = .zero, depth: Cardinal = 64) {
-            precondition(Int(exactly: position).map { $0 <= bytes.count } == true)
             self.bytes = bytes
             self.position = position
             self.depth = depth
@@ -38,7 +37,7 @@ extension IETF.RFC.`8949` {
 extension IETF.RFC.`8949`.Decoder {
 
     public mutating func decode() throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
-        var reader = IETF.RFC.`8949`.Reader(bytes, cursor: Int(bitPattern: position), depth: depth)
+        var reader = IETF.RFC.`8949`.Reader(bytes, from: UInt(bitPattern: Int(bitPattern: position)), depth: depth)
         let value = try item(from: &reader)
         position = reader.position
         return value

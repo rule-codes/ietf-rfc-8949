@@ -82,11 +82,19 @@ extension IETF.RFC.`8949` {
     public static func append(head token: Token, to bytes: inout [UInt8]) {
         let (initial, argument) = token.head
         bytes.append(initial)
-        let information = initial & 0x1f
-        guard (24...27).contains(information) else { return }
-        for index in (0..<1 << Int(information - 24)).reversed() {
-            bytes.append(UInt8(truncatingIfNeeded: argument >> (8 * UInt64(index))))
+        let width = Token.width(of: initial)
+        if width == 8 {
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 56))
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 48))
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 40))
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 32))
         }
+        if width >= 4 {
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 24))
+            bytes.append(UInt8(truncatingIfNeeded: argument >> 16))
+        }
+        if width >= 2 { bytes.append(UInt8(truncatingIfNeeded: argument >> 8)) }
+        if width >= 1 { bytes.append(UInt8(truncatingIfNeeded: argument)) }
     }
 
     public static func append(bytes content: some Swift.Collection<UInt8>, to bytes: inout [UInt8]) {

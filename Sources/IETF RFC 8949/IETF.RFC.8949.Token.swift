@@ -46,9 +46,14 @@ extension IETF.RFC.`8949`.Token {
 
 extension IETF.RFC.`8949`.Token {
 
-    static func width(of initial: UInt8) -> Int {
-        let information = initial & 0x1f
-        return (24...27).contains(information) ? 1 << Int(information - 24) : 0
+    static func width(of initial: UInt8) -> UInt8 {
+        switch initial & 0x1f {
+        case 24: 1
+        case 25: 2
+        case 26: 4
+        case 27: 8
+        default: 0
+        }
     }
 
     public init(initial: UInt8, argument bytes: ArraySlice<UInt8>) throws(IETF.RFC.`8949`.Error) {
@@ -57,9 +62,9 @@ extension IETF.RFC.`8949`.Token {
 
     init(initial: UInt8, argument bytes: ArraySlice<UInt8>, at offset: Int) throws(IETF.RFC.`8949`.Error) {
         let information = initial & 0x1f
-        let width = Self.width(of: initial)
-        guard bytes.count >= width else { throw .truncated(at: offset + 1 + bytes.count) }
-        guard bytes.count == width else { throw .trailingBytes(at: offset + 1 + width) }
+        let width = Int(Self.width(of: initial))
+        guard bytes.count >= width else { throw .truncated(at: offset &+ 1 &+ bytes.count) }
+        guard bytes.count == width else { throw .trailingBytes(at: offset &+ 1 &+ width) }
         var argument = UInt64(information)
         switch information {
         case 0..<24:
@@ -97,11 +102,11 @@ extension IETF.RFC.`8949`.Token {
 
             default:
                 switch information {
-                case 25: .half(IETF.RFC.`8949`.Half(bitPattern: UInt16(value)))
-                case 26: .single(Float(bitPattern: UInt32(value)))
+                case 25: .half(IETF.RFC.`8949`.Half(bitPattern: UInt16(truncatingIfNeeded: value)))
+                case 26: .single(Float(bitPattern: UInt32(truncatingIfNeeded: value)))
                 case 27: .double(Double(bitPattern: value))
                 case 31: .break
-                default: .simple(UInt8(value))
+                default: .simple(UInt8(truncatingIfNeeded: value))
                 }
             }
     }

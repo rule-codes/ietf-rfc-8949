@@ -9,9 +9,9 @@ extension IETF.RFC.`8949` {
 
         private var buffer: [UInt8]
 
-        private var cursor: Int
+        private var cursor: UInt
 
-        private var dropped = 0
+        private var dropped: UInt = 0
 
         private var frames = Frames()
 
@@ -20,12 +20,12 @@ extension IETF.RFC.`8949` {
         private var content: UInt64 = 0
 
         public init(_ bytes: [UInt8] = [], depth: Cardinal = 64) {
-            self.init(bytes, cursor: 0, depth: depth)
+            self.init(bytes, from: 0, depth: depth)
         }
 
-        init(_ bytes: [UInt8], cursor: Int, depth: Cardinal) {
+        init(_ bytes: [UInt8], from start: UInt, depth: Cardinal) {
             self.buffer = bytes
-            self.cursor = cursor
+            self.cursor = start
             self.depth = depth
         }
     }
@@ -33,33 +33,38 @@ extension IETF.RFC.`8949` {
 
 extension IETF.RFC.`8949`.Reader {
 
-    public var position: Ordinal { Ordinal(UInt(offset)) }
+    public var position: Ordinal { Ordinal(dropped &+ cursor) }
 
     public var isBetweenItems: Bool { frames.isEmpty && chunked == nil && content == 0 }
 
     public var isAtEnd: Bool { isBetweenItems && unread == 0 }
 
-    var offset: Int { dropped + cursor }
+    var offset: Int { Int(bitPattern: dropped &+ cursor) }
 
-    var unread: Int { buffer.count - cursor }
+    var unread: Int { rest.count }
+
+    private var rest: ArraySlice<UInt8> { cursor < UInt(buffer.count) ? buffer[Int(cursor)...] : [] }
 }
 
 extension IETF.RFC.`8949`.Reader {
 
     public mutating func append(_ bytes: some Swift.Sequence<UInt8>) {
-        if cursor > unread {
-            buffer.removeFirst(cursor)
-            dropped += cursor
-            cursor = 0
+        let count = UInt(buffer.count)
+        if cursor >= count {
+            buffer.removeAll(keepingCapacity: true)
+            drop()
+        } else if cursor > count - cursor {
+            buffer.removeFirst(Int(cursor))
+            drop()
         }
         buffer.append(contentsOf: bytes)
     }
 
     public mutating func next() throws(IETF.RFC.`8949`.Error) -> Step {
         guard content == 0 else { return piece() }
-        guard let (token, end) = try head() else { return .more }
+        guard let (token, width) = try head() else { return .more }
         try enter(token)
-        cursor = end
+        cursor &+= 1 &+ UInt(width)
         return .token(token)
     }
 }
@@ -67,22 +72,28 @@ extension IETF.RFC.`8949`.Reader {
 extension IETF.RFC.`8949`.Reader {
 
     private mutating func piece() -> Step {
-        guard unread > 0 else { return .more }
-        let count = Int(min(UInt64(unread), content))
-        let piece = buffer[cursor..<cursor + count]
-        cursor += count
-        content -= UInt64(count)
+        let rest = rest
+        guard !rest.isEmpty else { return .more }
+        let piece = content < UInt64(rest.count) ? rest.prefix(Int(content)) : rest
+        cursor &+= UInt(piece.count)
+        content = content > UInt64(piece.count) ? content - UInt64(piece.count) : 0
         if content == 0, chunked == nil { endItem() }
         return .content(piece)
     }
 
-    private func head() throws(IETF.RFC.`8949`.Error) -> (token: IETF.RFC.`8949`.Token, end: Int)? {
-        guard unread > 0 else { return nil }
-        let initial = buffer[cursor]
-        let start = cursor + 1
-        let end = start + IETF.RFC.`8949`.Token.width(of: initial)
-        guard buffer.count >= end else { return nil }
-        return (try IETF.RFC.`8949`.Token(initial: initial, argument: buffer[start..<end], at: offset), end)
+    private mutating func drop() {
+        dropped &+= cursor
+        cursor = 0
+    }
+
+    private func head() throws(IETF.RFC.`8949`.Error) -> (token: IETF.RFC.`8949`.Token, width: UInt8)? {
+        guard cursor < UInt(buffer.count) else { return nil }
+        let initial = buffer[Int(cursor)]
+        let width = IETF.RFC.`8949`.Token.width(of: initial)
+        guard width > 0 else { return (try IETF.RFC.`8949`.Token(initial: initial, argument: [], at: offset), 0) }
+        let argument = rest.dropFirst().prefix(Int(width))
+        guard argument.count == Int(width) else { return nil }
+        return (try IETF.RFC.`8949`.Token(initial: initial, argument: argument, at: offset), width)
     }
 
     private mutating func enter(_ token: IETF.RFC.`8949`.Token) throws(IETF.RFC.`8949`.Error) {
@@ -128,7 +139,7 @@ extension IETF.RFC.`8949`.Reader {
 
         case .break:
             guard frames.last?.isBreakable == true else { throw .unexpectedIndefinite(at: offset) }
-            frames.removeLast()
+            _ = frames.popLast()
             endItem()
         }
     }
@@ -139,12 +150,11 @@ extension IETF.RFC.`8949`.Reader {
     }
 
     private mutating func endItem() {
-        while let frame = frames.last {
+        while let frame = frames.popLast() {
             if let next = frame.afterItem {
-                frames.last = next
+                frames.append(next)
                 return
             }
-            frames.removeLast()
         }
     }
 }

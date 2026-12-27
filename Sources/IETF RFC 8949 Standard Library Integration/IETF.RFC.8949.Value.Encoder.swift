@@ -52,11 +52,13 @@ extension IETF.RFC.`8949`.Value.Encoder: Swift.Encoder {
 extension IETF.RFC.`8949`.Value.Encoder {
 
     func nested(_ node: Node, at key: some CodingKey) -> Self {
-        Self(node: node, codingPath: codingPath + [key], rules: rules, depth: depth - 1)
+        Self(node: node, codingPath: codingPath + [key], rules: rules, depth: below)
     }
 
+    private var below: Int { depth < 0 ? depth : depth - 1 }
+
     private func beneath(_ content: Node) -> Self {
-        Self(node: content, codingPath: codingPath, rules: rules, depth: depth - 1)
+        Self(node: content, codingPath: codingPath, rules: rules, depth: below)
     }
 
     func encoded<T: Swift.Encodable>(_ value: T) throws(EncodingError) {

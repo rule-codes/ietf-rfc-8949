@@ -23,13 +23,11 @@ extension IETF.RFC.`8949`.Half {
         } else if value.isNaN || magnitude.exponent > 15 {
             return nil
         } else if magnitude.exponent >= -14 {
-            let mantissa = (magnitude.significand - 1) * 1024
-            guard mantissa == mantissa.rounded(.towardZero) else { return nil }
-            candidate = sign | UInt16(magnitude.exponent + 15) << 10 | UInt16(mantissa)
+            guard let mantissa = UInt16(exactly: (magnitude.significand - 1) * 1024) else { return nil }
+            candidate = sign | UInt16(magnitude.exponent + 15) << 10 | mantissa
         } else {
-            let mantissa = magnitude * 0x1p24
-            guard mantissa == mantissa.rounded(.towardZero), mantissa >= 1 else { return nil }
-            candidate = sign | UInt16(mantissa)
+            guard let mantissa = UInt16(exactly: magnitude * 0x1p24) else { return nil }
+            candidate = sign | mantissa
         }
         self.init(bitPattern: candidate)
     }

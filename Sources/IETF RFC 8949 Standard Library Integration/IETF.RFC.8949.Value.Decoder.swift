@@ -9,15 +9,14 @@ extension IETF.RFC.`8949` {
         representations: [Representation] = [],
         depth: Cardinal = 64
     ) throws(DecodingError) -> T {
+        let rules = Value.Rules(keys: keys, representations: representations)
         let item: Value
         do throws(IETF.RFC.`8949`.Error) {
             item = try decode(Array(bytes), depth: depth)
         } catch {
-            throw .dataCorrupted(
-                DecodingError.Context(codingPath: [], debugDescription: "The given data was not valid CBOR.", underlyingError: error)
-            )
+            throw Value.Decoder(item: .undefined, codingPath: [], rules: rules)
+                .corrupt("The given data was not valid CBOR.", underlying: error)
         }
-        let rules = Value.Rules(keys: keys, representations: representations)
         return try Value.Decoder(item: item, codingPath: [], rules: rules).decoded(type)
     }
 }
@@ -75,10 +74,7 @@ extension IETF.RFC.`8949`.Value.Decoder {
     }
 
     private func plain<T: Swift.Decodable>(_ type: T.Type) throws(DecodingError) -> T {
-        if let scalar = type as? any IETF.RFC.`8949`.Value.Scalar.Type {
-            guard let value = try read(scalar) as? T else { throw mismatch(type) }
-            return value
-        }
+        if let scalar = type as? any IETF.RFC.`8949`.Value.Scalar.Type, let value = try read(scalar) as? T { return value }
         do {
             return try T(from: self)
         } catch let error as DecodingError {
@@ -109,15 +105,17 @@ extension IETF.RFC.`8949`.Value.Decoder {
         )
     }
 
-    private func mismatch<T>(_ type: T.Type) -> DecodingError {
-        let context = DecodingError.Context(
-            codingPath: codingPath,
-            debugDescription: "Expected to decode \(type) but found \(kind) instead."
-        )
-        return isNull ? .valueNotFound(type, context) : .typeMismatch(type, context)
+    func absent<T>(_ type: T.Type, _ description: String) -> DecodingError {
+        .valueNotFound(type, DecodingError.Context(codingPath: codingPath, debugDescription: description))
     }
 
-    private func corrupt(_ description: String, underlying error: (any Swift.Error)? = nil) -> DecodingError {
+    private func mismatch<T>(_ type: T.Type) -> DecodingError {
+        let description = "Expected to decode \(type) but found \(kind) instead."
+        guard !isNull else { return absent(type, description) }
+        return .typeMismatch(type, DecodingError.Context(codingPath: codingPath, debugDescription: description))
+    }
+
+    fileprivate func corrupt(_ description: String, underlying error: (any Swift.Error)? = nil) -> DecodingError {
         .dataCorrupted(
             DecodingError.Context(codingPath: codingPath, debugDescription: description, underlyingError: error)
         )

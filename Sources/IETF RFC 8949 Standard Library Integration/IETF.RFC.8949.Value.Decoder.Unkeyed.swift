@@ -8,7 +8,7 @@ extension IETF.RFC.`8949`.Value.Decoder {
 
         let decoder: IETF.RFC.`8949`.Value.Decoder
 
-        private(set) var currentIndex = 0
+        private var position: UInt = 0
 
         init(items: [IETF.RFC.`8949`.Value], decoder: IETF.RFC.`8949`.Value.Decoder) {
             self.items = items
@@ -19,22 +19,20 @@ extension IETF.RFC.`8949`.Value.Decoder {
 
 extension IETF.RFC.`8949`.Value.Decoder.Unkeyed {
 
+    private func current<Item>(_ type: Item.Type) throws(DecodingError) -> IETF.RFC.`8949`.Value.Decoder {
+        let key = IETF.RFC.`8949`.Value.Step.index(currentIndex)
+        guard position < UInt(items.count) else {
+            throw decoder.nested(.undefined, at: key).absent(type, "The array is at its end: it holds \(items.count) item(s).")
+        }
+        return decoder.nested(items[Int(position)], at: key)
+    }
+
     private mutating func next<Item, T>(
         _ type: Item.Type,
         _ read: (IETF.RFC.`8949`.Value.Decoder) throws(DecodingError) -> T
     ) throws(DecodingError) -> T {
-        let key = IETF.RFC.`8949`.Value.Step.index(currentIndex)
-        guard !isAtEnd else {
-            throw .valueNotFound(
-                type,
-                DecodingError.Context(
-                    codingPath: codingPath + [key],
-                    debugDescription: "The array is at its end: it holds \(items.count) item(s)."
-                )
-            )
-        }
-        let value = try read(decoder.nested(items[currentIndex], at: key))
-        currentIndex += 1
+        let value = try read(current(type))
+        position += 1
         return value
     }
 }
@@ -45,11 +43,13 @@ extension IETF.RFC.`8949`.Value.Decoder.Unkeyed: UnkeyedDecodingContainer {
 
     var count: Int? { items.count }
 
+    var currentIndex: Int { Int(clamping: position) }
+
     var isAtEnd: Bool { currentIndex == items.count }
 
     mutating func decodeNil() throws(DecodingError) -> Bool {
-        let isNull = try next(Any?.self) { decoder throws(DecodingError) in decoder.isNull }
-        if !isNull { currentIndex -= 1 }
+        let isNull = try current(Any?.self).isNull
+        if isNull { position += 1 }
         return isNull
     }
 

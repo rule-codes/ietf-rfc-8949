@@ -4,12 +4,16 @@ extension FixedWidthInteger {
 
     var item: IETF.RFC.`8949`.Value {
         let isNegative = self < 0
-        let magnitude = UInt128(isNegative ? ~self : self)
+        let magnitude = UInt128(truncatingIfNeeded: isNegative ? ~self : self)
         if let argument = UInt64(exactly: magnitude) {
             return isNegative ? .negative(argument) : .unsigned(argument)
         }
-        let count = magnitude.bitWidth / 8 - magnitude.leadingZeroBitCount / 8
-        let digits = (0..<count).reversed().map { UInt8(truncatingIfNeeded: magnitude >> (8 * $0)) }
+        var digits: [UInt8] = []
+        digits.reserveCapacity(16)
+        for shift in stride(from: 120, through: 0, by: -8) {
+            let digit = UInt8(truncatingIfNeeded: magnitude >> shift)
+            if digit != 0 || !digits.isEmpty { digits.append(digit) }
+        }
         return .tagged(isNegative ? 3 : 2, .bytes(digits))
     }
 
