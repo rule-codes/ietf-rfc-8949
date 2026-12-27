@@ -35,5 +35,31 @@ extension `IETF.RFC.8949.Value Tests` {
             let bytes: [UInt8] = [0x7F, 0x65, 0x73, 0x74, 0x72, 0x65, 0x61, 0x64, 0x6D, 0x69, 0x6E, 0x67, 0xFF]
             #expect(try IETF.RFC.`8949`.decode(bytes) == .text("streaming"))
         }
+
+        @Test
+        func `text is equal where its bytes are, so canonically equivalent spellings are two values`() {
+            let precomposed = Value.text("\u{e9}")
+            let decomposed = Value.text("e\u{301}")
+            #expect(precomposed != decomposed)
+            #expect(precomposed == .text("\u{e9}"))
+            #expect(Set([precomposed, decomposed, .text("\u{e9}")]).count == 2)
+        }
+
+        @Test
+        func `a map whose keys differ only in their bytes is decoded and each key is found`() throws {
+            let bytes: [UInt8] = [0xA2, 0x62, 0xC3, 0xA9, 0x01, 0x63, 0x65, 0xCC, 0x81, 0x02]
+            let map = try IETF.RFC.`8949`.decode(bytes)
+            #expect(map.map?.count == 2)
+            #expect(map[.text("\u{e9}")] == 1)
+            #expect(map[.text("e\u{301}")] == 2)
+            #expect(IETF.RFC.`8949`.encode(map) == bytes)
+        }
+
+        @Test
+        func `a key written twice with the same bytes is refused`() {
+            #expect(throws: IETF.RFC.`8949`.Error.duplicateKey(at: 5)) {
+                try IETF.RFC.`8949`.decode([0xA2, 0x62, 0xC3, 0xA9, 0x01, 0x62, 0xC3, 0xA9, 0x02])
+            }
+        }
     }
 }

@@ -74,7 +74,7 @@ extension IETF.RFC.`8949`.Value: Equatable {
         case (.unsigned(let a), .unsigned(let b)): a == b
         case (.negative(let a), .negative(let b)): a == b
         case (.bytes(let a), .bytes(let b)): a == b
-        case (.text(let a), .text(let b)): a == b
+        case (.text(let a), .text(let b)): a == b && a.utf8.elementsEqual(b.utf8)
         case (.array(let a), .array(let b)): a == b
         case (.map(let a), .map(let b)): a == b
         case (.tagged(let t, let a), .tagged(let u, let b)): t == u && a == b
@@ -105,7 +105,11 @@ extension IETF.RFC.`8949`.Value: Hashable {
 
         case .text(let t):
             hasher.combine(3)
-            hasher.combine(t)
+            let bytes = t.utf8Span.span
+            hasher.combine(bytes.count)
+            bytes.withUnsafeBufferPointer { utf8 in
+                unsafe hasher.combine(bytes: UnsafeRawBufferPointer(utf8))
+            }
 
         case .array(let items):
             hasher.combine(4)

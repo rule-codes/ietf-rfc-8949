@@ -39,6 +39,24 @@ import Testing
         var children: [Tree] = []
     }
 
+    private struct Accents: Codable, Equatable {
+        var precomposed: Int
+        var decomposed: Int
+
+        enum CodingKeys: String, CodingKey {
+            case precomposed = "\u{e9}"
+            case decomposed = "e\u{301}"
+        }
+    }
+
+    @Test
+    func `two keys that differ only in their bytes are written as two keys and read back`() throws {
+        let value = Accents(precomposed: 1, decomposed: 2)
+        let bytes = try CBOR.encode(value)
+        #expect(try CBOR.decode(bytes).map?.count == 2)
+        #expect(try CBOR.decode(Accents.self, from: bytes) == value)
+    }
+
     @Test
     func `a superclass is written under its own key`() throws {
         let bytes = try CBOR.encode(Dog(name: "a", age: 2))
