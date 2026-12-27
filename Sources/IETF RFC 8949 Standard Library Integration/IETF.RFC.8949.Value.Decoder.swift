@@ -88,7 +88,7 @@ extension IETF.RFC.`8949`.Value.Decoder {
         }
     }
 
-    private func read<S: IETF.RFC.`8949`.Value.Scalar>(_ type: S.Type) throws(DecodingError) -> S {
+    private func read<S: IETF.RFC.`8949`.Value.Scalar>(_ type: S.Type) throws(DecodingError) -> any IETF.RFC.`8949`.Value.Scalar {
         do throws(IETF.RFC.`8949`.Value.Refusal) {
             return try S.read(item)
         } catch {
