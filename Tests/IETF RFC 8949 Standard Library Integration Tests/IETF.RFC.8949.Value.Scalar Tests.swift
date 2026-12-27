@@ -39,6 +39,19 @@ import Testing
     }
 
     @Test
+    func `a number beyond 64 bits is written in as many bytes as it needs`() throws {
+        for bits in 65...128 {
+            let least = UInt128(1) << (bits - 1)
+            for number in [least, least | (least - 1)] {
+                let count = (bits + 7) / 8
+                let digits = (0..<count).reversed().map { UInt8(truncatingIfNeeded: number >> (8 * $0)) }
+                #expect(try CBOR.encode(number) == [0xc2, 0x40 | UInt8(count)] + digits)
+                #expect(try CBOR.decode(UInt128.self, from: CBOR.encode(number)) == number)
+            }
+        }
+    }
+
+    @Test
     func `the ends of every integer type come back`() throws {
         func check<T: FixedWidthInteger & Codable>(_ type: T.Type) throws {
             for number in [T.min, T.max] {
@@ -95,5 +108,17 @@ import Testing
         #expect(try CBOR.decode(Double.self, from: [0x20]) == -1)
         #expect(throws: DecodingError.self) { try CBOR.decode(Float.self, from: CBOR.encode(0.1)) }
         #expect(throws: DecodingError.self) { try CBOR.decode(Double.self, from: CBOR.encode(UInt64.max)) }
+    }
+
+    @Test
+    func `a value of another kind is refused as a mismatch`() {
+        func isMismatch(_ error: any Swift.Error) -> Bool {
+            guard case .typeMismatch = error as? DecodingError else { return false }
+            return true
+        }
+        #expect { try CBOR.decode(Bool.self, from: [0x01]) } throws: { isMismatch($0) }
+        #expect { try CBOR.decode(String.self, from: [0x01]) } throws: { isMismatch($0) }
+        #expect { try CBOR.decode(Double.self, from: [0x61, 0x61]) } throws: { isMismatch($0) }
+        #expect { try CBOR.decode([UInt8].self, from: [0x01]) } throws: { isMismatch($0) }
     }
 }

@@ -19,6 +19,8 @@ extension `IETF.RFC.8949.Value Tests` {
             #expect(text.array == nil)
             #expect(array.array == [1, 2])
             #expect(array.bytes == nil)
+            #expect(array.map == nil)
+            #expect(text.integer == nil)
         }
 
         @Test

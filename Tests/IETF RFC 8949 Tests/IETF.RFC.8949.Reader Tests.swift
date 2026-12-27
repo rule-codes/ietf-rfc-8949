@@ -133,6 +133,24 @@ struct `IETF.RFC.8949.Reader Tests` {
         #expect(!reader.isBetweenItems)
     }
 
+    @Test(arguments: 1...12)
+    func `bytes appended before the last are read come after them, and positions go on`(_ size: Int) throws {
+        let bytes = (0..<40).map { UInt8($0 % 24) }
+        var reader = IETF.RFC.`8949`.Reader()
+        var read: [IETF.RFC.`8949`.Reader.Step] = []
+        for start in stride(from: 0, to: bytes.count, by: size) {
+            reader.append(bytes[start..<min(start + size, bytes.count)])
+            for _ in 0..<max(size - 1, 1) {
+                let step = try reader.next()
+                if step != .more { read.append(step) }
+            }
+            #expect(reader.position == Ordinal(UInt(read.count)))
+        }
+        while !reader.isAtEnd { read.append(try reader.next()) }
+        #expect(read == bytes.map { .token(.unsigned(.init(UInt64($0)))) })
+        #expect(reader.position == 40)
+    }
+
     @Test
     func `the reader knows where one item ends and the next begins`() throws {
         var reader = IETF.RFC.`8949`.Reader(hex("820102" + "19"))
@@ -188,5 +206,37 @@ struct `IETF.RFC.8949.Reader Tests` {
         #expect(!reader.isAtEnd)
         _ = try reader.next()
         #expect(reader.isAtEnd)
+    }
+
+    @Test
+    func `readers at the same place with the same bytes to come are equal, whatever they read before`() throws {
+        func reader(after bytes: [UInt8]) throws -> IETF.RFC.`8949`.Reader {
+            var reader = IETF.RFC.`8949`.Reader(bytes)
+            while !reader.isAtEnd { _ = try reader.next() }
+            reader.append([0x81, 0x00])
+            _ = try reader.next()
+            return reader
+        }
+        let one = try reader(after: [0x82, 0x81, 0x01, 0x02])
+        let other = try reader(after: [0xc1, 0xc1, 0xc1, 0x03])
+        #expect(one == other)
+        #expect(one.hashValue == other.hashValue)
+        #expect(try one != reader(after: [0x00]))
+    }
+
+    @Test
+    func `readers at the same place inside different items are not equal`() throws {
+        func reader(inside heads: [UInt8]) throws -> IETF.RFC.`8949`.Reader {
+            var reader = IETF.RFC.`8949`.Reader(heads)
+            while try reader.next() != .more {}
+            reader.append([0x00])
+            return reader
+        }
+        let nested = try reader(inside: [0x81, 0x81])
+        #expect(try nested == reader(inside: [0x81, 0x81]))
+        #expect(try nested != reader(inside: [0x81, 0x82]))
+        #expect(try nested != reader(inside: [0x00, 0x81]))
+        let deep = try reader(inside: [0x81, 0x81, 0x81, 0x81, 0x81])
+        #expect(try deep != reader(inside: [0x81, 0x81, 0x81, 0x81, 0x82]))
     }
 }

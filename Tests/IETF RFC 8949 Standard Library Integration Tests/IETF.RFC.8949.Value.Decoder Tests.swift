@@ -200,4 +200,85 @@ import Testing
                 && made.init(intValue: 3)?.stringValue == "3" && made.init(intValue: 3)?.intValue == 3
         }
     }
+
+    private struct Probe: Decodable {
+        let hasName: Bool
+        let hasNote: Bool
+
+        enum CodingKeys: CodingKey { case name, note }
+
+        init(from decoder: any Swift.Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            hasName = container.contains(.name)
+            hasNote = container.contains(.note)
+        }
+    }
+
+    private struct Gaps: Decodable {
+        var nulls: [Bool] = []
+        var last = 0
+
+        init(from decoder: any Swift.Decoder) throws {
+            var list = try decoder.unkeyedContainer()
+            for _ in 0..<3 { nulls.append(try list.decodeNil()) }
+            last = try list.decode(Int.self)
+        }
+    }
+
+    private struct Refusing: Decodable {
+        struct Refusal: Swift.Error {}
+
+        init(from decoder: any Swift.Decoder) throws { throw Refusal() }
+    }
+
+    private func message(_ error: any Swift.Error) -> String? {
+        switch error as? DecodingError {
+        case .typeMismatch(_, let context), .valueNotFound(_, let context), .keyNotFound(_, let context), .dataCorrupted(let context):
+            context.debugDescription
+
+        default: nil
+        }
+    }
+
+    @Test
+    func `a container has the keys of its map and no other`() throws {
+        let probe = try CBOR.decode(Probe.self, from: CBOR.encode(["name": 1]))
+        #expect(probe.hasName)
+        #expect(!probe.hasNote)
+    }
+
+    @Test
+    func `asking for null passes over a null and stays before a value`() throws {
+        let gaps = try CBOR.decode(Gaps.self, from: CBOR.encode([.null, .undefined, 7]))
+        #expect(gaps.nulls == [true, true, false])
+        #expect(gaps.last == 7)
+    }
+
+    @Test
+    func `an error a type throws itself is kept inside the decoding error`() {
+        #expect {
+            try CBOR.decode([Refusing].self, from: [0x81, 0x00])
+        } throws: { error in
+            guard case .dataCorrupted(let context) = error as? DecodingError else { return false }
+            return context.underlyingError is Refusing.Refusal && context.codingPath.map(\.stringValue) == ["0"]
+        }
+    }
+
+    @Test(
+        arguments: [
+            (.unsigned(1), "an integer"), (.negative(1), "an integer"), (.bytes([1]), "a byte string"), (.text("a"), "a text string"),
+            (.array([]), "an array"), (.map([]), "a map"), (.tagged(9, 1), "an item with tag 9"), (.bool(true), "a boolean"),
+            (.null, "null"), (.undefined, "undefined"), (.simple(99), "simple value 99"), (.float(1.5), "a floating-point number"),
+        ] as [(IETF.RFC.`8949`.Value, String)]
+    )
+    func `an error says what was found in place of the type`(item: IETF.RFC.`8949`.Value, kind: String) {
+        func check<T: Decodable & Equatable>(_ type: T.Type) {
+            #expect {
+                try CBOR.decode([T].self, from: CBOR.encode([item]))
+            } throws: {
+                message($0) == "Expected to decode \(type) but found \(kind) instead."
+            }
+        }
+        if case .text = item { check(Int.self) } else { check(String.self) }
+    }
 }

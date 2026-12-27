@@ -196,4 +196,51 @@ import Testing
         #expect(try CBOR.decode(CBOR.encode(true, representations: [form], depth: 3)) == [["a": [1]]])
         #expect(throws: EncodingError.self) { try CBOR.encode(true, representations: [form], depth: 2) }
     }
+
+    private struct Silent: Encodable {
+        func encode(to encoder: any Swift.Encoder) {}
+    }
+
+    private struct Twice: Encodable {
+        enum CodingKeys: CodingKey { case list, map, name }
+
+        func encode(to encoder: any Swift.Encoder) throws {
+            var first = encoder.container(keyedBy: CodingKeys.self)
+            var second = encoder.container(keyedBy: CodingKeys.self)
+            try first.encode("a", forKey: .name)
+            try second.encode("b", forKey: .name)
+            var list = first.nestedUnkeyedContainer(forKey: .list)
+            try list.encode(1)
+            var more = second.nestedUnkeyedContainer(forKey: .list)
+            try more.encode(2)
+        }
+    }
+
+    private struct Nested: Encodable {
+        let levels: Int
+
+        func encode(to encoder: any Swift.Encoder) throws {
+            var list = encoder.unkeyedContainer()
+            for _ in 1..<levels { list = list.nestedUnkeyedContainer() }
+        }
+    }
+
+    @Test
+    func `a type that writes nothing is an empty map`() throws {
+        #expect(try CBOR.encode(Silent()) == [0xa0])
+        #expect(throws: EncodingError.self) { try CBOR.encode(Silent(), depth: 0) }
+    }
+
+    @Test
+    func `a container asked for twice is the same one, and a key written twice keeps the last value`() throws {
+        #expect(try CBOR.decode(CBOR.encode(Twice())) == ["name": "b", "list": [1, 2]])
+    }
+
+    @Test
+    func `empty containers count toward the depth`() throws {
+        #expect(try CBOR.encode(Nested(levels: 3), depth: 3) == [0x81, 0x81, 0x80])
+        for depth: Cardinal in [0, 1, 2] {
+            #expect(throws: EncodingError.self) { try CBOR.encode(Nested(levels: 3), depth: depth) }
+        }
+    }
 }
