@@ -1,5 +1,7 @@
 # ietf-rfc-8949
 
+An independent implementation of IETF RFC 8949. Not affiliated with, endorsed by or certified by the IETF.
+
 Use this package to read or write CBOR, the binary data format of RFC 8949 that WebAuthn, COSE and CTAP are built on.
 
 Class: standard.
@@ -11,6 +13,10 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.package(url: "https://github.com/rule-codes/ietf-rfc-8949", branch: "main")`
 - `.product(name: "IETF RFC 8949", package: "ietf-rfc-8949")`
 - `.product(name: "IETF RFC 8949 Standard Library Integration", package: "ietf-rfc-8949")`
+
+Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:
+
+`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`
 
 ## Products
 
