@@ -52,3 +52,15 @@ extension Swift.Double {
             }
     }
 }
+
+extension Swift.Double {
+
+    init(widening single: Float) {
+        guard single.isNaN else {
+            self = Double(single)
+            return
+        }
+        let sign: UInt64 = single.sign == .minus ? 1 << 63 : 0
+        self = Double(bitPattern: sign | 0x7ff0_0000_0000_0000 | UInt64(single.significandBitPattern) << 29)
+    }
+}

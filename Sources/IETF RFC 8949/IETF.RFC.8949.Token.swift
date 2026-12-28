@@ -31,9 +31,14 @@ extension IETF.RFC.`8949` {
 extension IETF.RFC.`8949`.Token {
 
     public init(shortest number: Double) {
+        let payload = number.significandBitPattern
         self =
-            if number.isNaN {
-                .half(IETF.RFC.`8949`.Half(bitPattern: 0x7e00))
+            if number.isNaN, payload & (1 << 42 - 1) == 0 {
+                .half(IETF.RFC.`8949`.Half(bitPattern: (number.sign == .minus ? 0xfc00 : 0x7c00) | UInt16(payload >> 42)))
+            } else if number.isNaN, payload & (1 << 29 - 1) == 0 {
+                .single(Float(bitPattern: (number.sign == .minus ? 0xff80_0000 : 0x7f80_0000) | UInt32(payload >> 29)))
+            } else if number.isNaN {
+                .double(number)
             } else if let half = IETF.RFC.`8949`.Half(exactly: number) {
                 .half(half)
             } else if Double(Float(number)).bitPattern == number.bitPattern {

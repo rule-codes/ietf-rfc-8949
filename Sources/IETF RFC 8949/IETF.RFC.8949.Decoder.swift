@@ -81,7 +81,7 @@ extension IETF.RFC.`8949`.Decoder {
         case .simple(23): return .undefined
         case .simple(let simple): return .simple(simple)
         case .half(let half): return .float(Double(half))
-        case .single(let number): return .float(Double(number))
+        case .single(let number): return .float(Double(widening: number))
         case .double(let number): return .float(number)
         case .break: throw .unexpectedIndefinite(at: start)
         }

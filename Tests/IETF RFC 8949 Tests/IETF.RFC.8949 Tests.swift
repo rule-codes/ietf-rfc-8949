@@ -259,13 +259,19 @@ extension IETF.RFC.`8949`.Test {
         #expect(malformed.position == 0)
     }
 
+    @Test(arguments: [
+        "f97e00", "f9fe00", "f97d00", "f97c01", "fa7fc00001", "fa7f800001", "fb7ff8000000001234", "fb7ff0000000000001",
+    ])
+    func `a NaN is written in the shortest form that keeps its payload`(_ text: String) throws {
+        #expect(try IETF.RFC.`8949`.encode(IETF.RFC.`8949`.decode(hex(text))) == hex(text))
+    }
+
     @Test
-    func `every NaN is written as f97e00`() {
-        let negative = -Double.nan
-        let payload = Double(nan: 0x1234, signaling: false)
-        let signaling = Double.signalingNaN
-        for number in [Double.nan, negative, payload, signaling] {
-            #expect(IETF.RFC.`8949`.encode(.float(number)) == hex("f97e00"))
+    func `a map keyed by two different NaNs is read again from what was written`() throws {
+        let value = try IETF.RFC.`8949`.decode(hex("a2f97e0000f97e0100"))
+        for serialization in [IETF.RFC.`8949`.Serialization.preferred, .deterministic] {
+            let written = IETF.RFC.`8949`.encode(value, serialization: serialization)
+            #expect(try IETF.RFC.`8949`.decode(written) == value)
         }
     }
 
