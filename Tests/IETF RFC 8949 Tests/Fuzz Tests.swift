@@ -1,17 +1,8 @@
 import IETF_RFC_8949
+import Random
 import Testing
 
-struct Fuzzing: RandomNumberGenerator {
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9e37_79b9_7f4a_7c15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xbf58_476d_1ce4_e5b9
-        z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
-        return z ^ (z >> 31)
-    }
-
+extension Random.Splitmix64 {
     mutating func bytes(upTo limit: Int) -> [UInt8] {
         (0..<Int.random(in: 0...limit, using: &self)).map { _ in UInt8.random(in: .min ... .max, using: &self) }
     }
@@ -21,7 +12,7 @@ struct Fuzzing: RandomNumberGenerator {
 struct `Fuzz Tests` {
     @Test
     func `random bytes are decoded or refused, never crash`() {
-        var random = Fuzzing(state: 0x5eed)
+        var random = Random.Splitmix64(seed: 0x5eed)
         for _ in 0..<50_000 {
             do throws(IETF.RFC.`8949`.Error) {
                 _ = try IETF.RFC.`8949`.decode(random.bytes(upTo: 64))

@@ -22,6 +22,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
     ],
     targets: [
         .target(
@@ -41,7 +42,8 @@ let package = Package(
         .testTarget(
             name: "IETF RFC 8949 Tests",
             dependencies: [
-                .target(name: "IETF RFC 8949")
+                .target(name: "IETF RFC 8949"),
+                .product(name: "Random", package: "random"),
             ]
         ),
         .testTarget(
