@@ -10,13 +10,40 @@ extension IETF.RFC.`8949` {
 
 extension IETF.RFC.`8949` {
 
-    public static func encode(_ value: Value, serialization: Serialization = .preferred) -> [UInt8] {
+    public static func encode(
+        _ value: Value,
+        serialization: Serialization = .preferred,
+        depth: Cardinal = 64
+    ) throws(IETF.RFC.`8949`.Error) -> [UInt8] {
         var bytes: [UInt8] = []
-        append(value, to: &bytes, serialization: serialization)
+        try append(value, to: &bytes, serialization: serialization, depth: depth)
         return bytes
     }
 
-    public static func append(_ value: Value, to bytes: inout [UInt8], serialization: Serialization = .preferred) {
+    public static func append(
+        _ value: Value,
+        to bytes: inout [UInt8],
+        serialization: Serialization = .preferred,
+        depth: Cardinal = 64
+    ) throws(IETF.RFC.`8949`.Error) {
+        let start = bytes.count
+        do throws(IETF.RFC.`8949`.Error) {
+            try write(value, to: &bytes, serialization: serialization, depth: Int(clamping: depth))
+        } catch {
+            bytes.removeSubrange(start...)
+            throw error
+        }
+    }
+}
+
+extension IETF.RFC.`8949` {
+
+    private static func write(
+        _ value: Value,
+        to bytes: inout [UInt8],
+        serialization: Serialization,
+        depth: Int
+    ) throws(IETF.RFC.`8949`.Error) {
         switch value {
         case .unsigned(let n):
             append(head: .unsigned(Argument(n)), to: &bytes)
@@ -31,33 +58,27 @@ extension IETF.RFC.`8949` {
             append(text: text, to: &bytes)
 
         case .array(let items):
+            guard depth > 0 else { throw .depth(at: bytes.count) }
             append(head: .array(.definite(Argument(UInt64(items.count)))), to: &bytes)
             for item in items {
-                append(item, to: &bytes, serialization: serialization)
+                try write(item, to: &bytes, serialization: serialization, depth: depth - 1)
             }
 
         case .map(let pairs):
+            guard depth > 0 else { throw .depth(at: bytes.count) }
             append(head: .map(.definite(Argument(UInt64(pairs.count)))), to: &bytes)
             switch serialization {
             case .preferred:
-                for pair in pairs {
-                    append(pair.key, to: &bytes, serialization: serialization)
-                    append(pair.value, to: &bytes, serialization: serialization)
-                }
+                try write(pairs, to: &bytes, depth: depth - 1)
 
             case .deterministic:
-                let encoded = pairs.map { pair in
-                    (key: encode(pair.key, serialization: serialization), value: pair.value)
-                }
-                for pair in encoded.sorted(by: { $0.key.lexicographicallyPrecedes($1.key) }) {
-                    bytes += pair.key
-                    append(pair.value, to: &bytes, serialization: serialization)
-                }
+                try write(sorted: pairs, to: &bytes, depth: depth - 1)
             }
 
         case .tagged(let tag, let item):
+            guard depth > 0 else { throw .depth(at: bytes.count) }
             append(head: .tag(Argument(tag)), to: &bytes)
-            append(item, to: &bytes, serialization: serialization)
+            try write(item, to: &bytes, serialization: serialization, depth: depth - 1)
 
         case .bool(let flag):
             append(head: .simple(flag ? 21 : 20), to: &bytes)
@@ -69,10 +90,48 @@ extension IETF.RFC.`8949` {
             append(head: .simple(23), to: &bytes)
 
         case .simple(let simple):
+            guard !(20..<32).contains(simple) else { throw .invalidSimple(simple, at: bytes.count) }
             append(head: .simple(simple), to: &bytes)
 
         case .float(let number):
             append(head: Token(shortest: number), to: &bytes)
+        }
+    }
+
+    private static func write(
+        _ pairs: [Pair],
+        to bytes: inout [UInt8],
+        depth: Int
+    ) throws(IETF.RFC.`8949`.Error) {
+        var keys: Set<Value> = []
+        for pair in pairs {
+            let start = bytes.count
+            try write(pair.key, to: &bytes, serialization: .preferred, depth: depth)
+            guard keys.insert(pair.key).inserted else { throw .duplicateKey(at: start) }
+            try write(pair.value, to: &bytes, serialization: .preferred, depth: depth)
+        }
+    }
+
+    private static func write(
+        sorted pairs: [Pair],
+        to bytes: inout [UInt8],
+        depth: Int
+    ) throws(IETF.RFC.`8949`.Error) {
+        var encoded: [(key: [UInt8], value: Value)] = []
+        encoded.reserveCapacity(pairs.count)
+        for pair in pairs {
+            let start = bytes.count
+            try write(pair.key, to: &bytes, serialization: .deterministic, depth: depth)
+            encoded.append((key: Array(bytes[start...]), value: pair.value))
+            bytes.removeSubrange(start...)
+        }
+        encoded.sort { $0.key.lexicographicallyPrecedes($1.key) }
+        var previous: [UInt8]?
+        for pair in encoded {
+            guard pair.key != previous else { throw .duplicateKey(at: bytes.count) }
+            previous = pair.key
+            bytes += pair.key
+            try write(pair.value, to: &bytes, serialization: .deterministic, depth: depth)
         }
     }
 }

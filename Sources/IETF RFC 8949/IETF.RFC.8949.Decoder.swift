@@ -38,7 +38,8 @@ extension IETF.RFC.`8949`.Decoder {
 
     public mutating func decode() throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
         var reader = IETF.RFC.`8949`.Reader(bytes, from: UInt(bitPattern: Int(bitPattern: position)), depth: depth)
-        let value = try item(from: &reader)
+        var budget = reader.unread
+        let value = try item(from: &reader, budget: &budget)
         position = reader.position
         return value
     }
@@ -51,15 +52,19 @@ extension IETF.RFC.`8949`.Decoder {
         return token
     }
 
-    private func item(from reader: inout IETF.RFC.`8949`.Reader) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
+    private func item(
+        from reader: inout IETF.RFC.`8949`.Reader,
+        budget: inout Int
+    ) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
         let start = reader.offset
-        return try item(try token(from: &reader), at: start, from: &reader)
+        return try item(try token(from: &reader), at: start, from: &reader, budget: &budget)
     }
 
     private func item(
         _ token: IETF.RFC.`8949`.Token,
         at start: Int,
-        from reader: inout IETF.RFC.`8949`.Reader
+        from reader: inout IETF.RFC.`8949`.Reader,
+        budget: inout Int
     ) throws(IETF.RFC.`8949`.Error) -> IETF.RFC.`8949`.Value {
         switch token {
         case .unsigned(let argument): return .unsigned(argument.value)
@@ -72,9 +77,9 @@ extension IETF.RFC.`8949`.Decoder {
             }
             return .text(text)
 
-        case .array(let length): return .array(try items(length, at: start, from: &reader))
-        case .map(let length): return .map(try pairs(length, at: start, from: &reader))
-        case .tag(let argument): return .tagged(argument.value, try item(from: &reader))
+        case .array(let length): return .array(try items(length, at: start, from: &reader, budget: &budget))
+        case .map(let length): return .map(try pairs(length, at: start, from: &reader, budget: &budget))
+        case .tag(let argument): return .tagged(argument.value, try item(from: &reader, budget: &budget))
         case .simple(20): return .bool(false)
         case .simple(21): return .bool(true)
         case .simple(22): return .null
@@ -128,19 +133,20 @@ extension IETF.RFC.`8949`.Decoder {
     private func items(
         _ length: IETF.RFC.`8949`.Length,
         at start: Int,
-        from reader: inout IETF.RFC.`8949`.Reader
+        from reader: inout IETF.RFC.`8949`.Reader,
+        budget: inout Int
     ) throws(IETF.RFC.`8949`.Error) -> [IETF.RFC.`8949`.Value] {
         var items: [IETF.RFC.`8949`.Value] = []
         var remaining = Int.max
         if case .definite(let argument) = length {
             remaining = try count(argument, of: 1, at: start, in: reader)
-            items.reserveCapacity(remaining)
+            reserve(&items, for: remaining, budget: &budget)
         }
         while remaining > 0 {
             let start = reader.offset
             let token = try token(from: &reader)
             if case .break = token { break }
-            items.append(try item(token, at: start, from: &reader))
+            items.append(try item(token, at: start, from: &reader, budget: &budget))
             remaining -= 1
         }
         return items
@@ -149,25 +155,32 @@ extension IETF.RFC.`8949`.Decoder {
     private func pairs(
         _ length: IETF.RFC.`8949`.Length,
         at start: Int,
-        from reader: inout IETF.RFC.`8949`.Reader
+        from reader: inout IETF.RFC.`8949`.Reader,
+        budget: inout Int
     ) throws(IETF.RFC.`8949`.Error) -> [IETF.RFC.`8949`.Pair] {
         var pairs: [IETF.RFC.`8949`.Pair] = []
         var keys: Set<IETF.RFC.`8949`.Value> = []
         var remaining = Int.max
         if case .definite(let argument) = length {
             remaining = try count(argument, of: 2, at: start, in: reader)
-            pairs.reserveCapacity(remaining)
+            reserve(&pairs, for: remaining, budget: &budget)
         }
         while remaining > 0 {
             let start = reader.offset
             let token = try token(from: &reader)
             if case .break = token { break }
-            let key = try item(token, at: start, from: &reader)
+            let key = try item(token, at: start, from: &reader, budget: &budget)
             guard keys.insert(key).inserted else { throw .duplicateKey(at: start) }
-            pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(from: &reader)))
+            pairs.append(IETF.RFC.`8949`.Pair(key: key, value: try item(from: &reader, budget: &budget)))
             remaining -= 1
         }
         return pairs
+    }
+
+    private func reserve<Element>(_ elements: inout [Element], for count: Int, budget: inout Int) {
+        let capacity = min(count, budget)
+        budget -= capacity
+        elements.reserveCapacity(capacity)
     }
 }
 

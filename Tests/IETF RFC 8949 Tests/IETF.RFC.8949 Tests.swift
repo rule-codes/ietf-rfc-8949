@@ -142,9 +142,9 @@ extension IETF.RFC.`8949` {
         }
 
         @Test(arguments: appendixA.filter(\.roundtrip))
-        func `Appendix A encodes in preferred serialization`(_ vector: Vector) {
+        func `Appendix A encodes in preferred serialization`(_ vector: Vector) throws {
             let value = vector.expected ?? .float(.nan)
-            #expect(IETF.RFC.`8949`.encode(value) == hex(vector.hex))
+            #expect(try IETF.RFC.`8949`.encode(value) == hex(vector.hex))
         }
 
         @Test(arguments: [
@@ -203,21 +203,21 @@ extension IETF.RFC.`8949` {
         }
 
         @Test
-        func `deterministic encoding sorts map keys by their encoded bytes`() {
+        func `deterministic encoding sorts map keys by their encoded bytes`() throws {
             let value: IETF.RFC.`8949`.Value = ["b": 1, "a": 2, 10: 3, -1: 4, 100: 5]
-            #expect(IETF.RFC.`8949`.encode(value, serialization: .deterministic) == hex("a50a031864052004616102616201"))
-            #expect(IETF.RFC.`8949`.encode(value) == hex("a561620161610" + "20a0320041864" + "05"))
+            #expect(try IETF.RFC.`8949`.encode(value, serialization: .deterministic) == hex("a50a031864052004616102616201"))
+            #expect(try IETF.RFC.`8949`.encode(value) == hex("a561620161610" + "20a0320041864" + "05"))
         }
 
         @Test
-        func `floats take the shortest width that keeps their value`() {
-            #expect(IETF.RFC.`8949`.encode(.float(0.5)) == hex("f93800"))
-            #expect(IETF.RFC.`8949`.encode(.float(65505)) == hex("fa477fe100"))
-            #expect(IETF.RFC.`8949`.encode(.float(-0.0)) == hex("f98000"))
-            #expect(IETF.RFC.`8949`.encode(.float(0x1p-24)) == hex("f90001"))
-            #expect(IETF.RFC.`8949`.encode(.float(0x1p-25)) == hex("fa33000000"))
-            #expect(IETF.RFC.`8949`.encode(.float(Double(Float.leastNonzeroMagnitude))) == hex("fa00000001"))
-            #expect(IETF.RFC.`8949`.encode(.float(.greatestFiniteMagnitude)) == hex("fb7fefffffffffffff"))
+        func `floats take the shortest width that keeps their value`() throws {
+            #expect(try IETF.RFC.`8949`.encode(.float(0.5)) == hex("f93800"))
+            #expect(try IETF.RFC.`8949`.encode(.float(65505)) == hex("fa477fe100"))
+            #expect(try IETF.RFC.`8949`.encode(.float(-0.0)) == hex("f98000"))
+            #expect(try IETF.RFC.`8949`.encode(.float(0x1p-24)) == hex("f90001"))
+            #expect(try IETF.RFC.`8949`.encode(.float(0x1p-25)) == hex("fa33000000"))
+            #expect(try IETF.RFC.`8949`.encode(.float(Double(Float.leastNonzeroMagnitude))) == hex("fa00000001"))
+            #expect(try IETF.RFC.`8949`.encode(.float(.greatestFiniteMagnitude)) == hex("fb7fefffffffffffff"))
         }
 
         @Test
@@ -270,7 +270,7 @@ extension IETF.RFC.`8949`.Test {
     func `a map keyed by two different NaNs is read again from what was written`() throws {
         let value = try IETF.RFC.`8949`.decode(hex("a2f97e0000f97e0100"))
         for serialization in [IETF.RFC.`8949`.Serialization.preferred, .deterministic] {
-            let written = IETF.RFC.`8949`.encode(value, serialization: serialization)
+            let written = try IETF.RFC.`8949`.encode(value, serialization: serialization)
             #expect(try IETF.RFC.`8949`.decode(written) == value)
         }
     }

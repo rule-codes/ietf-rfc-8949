@@ -24,10 +24,10 @@ extension `IETF.RFC.8949.Value Tests` {
         }
 
         @Test
-        func `boolean and floating point literals encode as their CBOR simple values and doubles`() {
+        func `boolean and floating point literals encode as their CBOR simple values and doubles`() throws {
             let value: Value = [true, 1.5]
             #expect(value == .array([.bool(true), .float(1.5)]))
-            #expect(IETF.RFC.`8949`.encode(value) == [0x82, 0xF5, 0xF9, 0x3E, 0x00])
+            #expect(try IETF.RFC.`8949`.encode(value) == [0x82, 0xF5, 0xF9, 0x3E, 0x00])
         }
 
         @Test
@@ -52,7 +52,7 @@ extension `IETF.RFC.8949.Value Tests` {
             #expect(map.map?.count == 2)
             #expect(map[.text("\u{e9}")] == 1)
             #expect(map[.text("e\u{301}")] == 2)
-            #expect(IETF.RFC.`8949`.encode(map) == bytes)
+            #expect(try IETF.RFC.`8949`.encode(map) == bytes)
         }
 
         @Test

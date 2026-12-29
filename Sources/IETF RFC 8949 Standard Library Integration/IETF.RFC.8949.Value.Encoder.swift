@@ -16,7 +16,12 @@ extension IETF.RFC.`8949` {
             depth: Int(clamping: depth)
         )
         try encoder.encoded(value)
-        return encode(try encoder.item(), serialization: serialization)
+        let item = try encoder.item()
+        do throws(IETF.RFC.`8949`.Error) {
+            return try encode(item, serialization: serialization, depth: depth)
+        } catch {
+            throw encoder.invalid(value, "The value would be written as CBOR that is not read back.", underlying: error)
+        }
     }
 }
 
@@ -139,7 +144,7 @@ extension IETF.RFC.`8949`.Value.Encoder {
         invalid(value, "The value is nested deeper than the depth allowed.")
     }
 
-    private func invalid(_ value: Any, _ description: String, underlying error: (any Swift.Error)? = nil) -> EncodingError {
+    func invalid(_ value: Any, _ description: String, underlying error: (any Swift.Error)? = nil) -> EncodingError {
         .invalidValue(
             value,
             EncodingError.Context(codingPath: codingPath, debugDescription: description, underlyingError: error)
