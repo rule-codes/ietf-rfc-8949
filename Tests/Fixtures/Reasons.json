@@ -47,5 +47,12 @@
     "claim": "unnoticeable",
     "reason": "The branch only decides when the bytes already read are dropped from the buffer. drop() moves cursor into dropped at the same time, so offset, position and every byte still to come are the same whether they are dropped or kept; only the memory the buffer holds and the time to move it differ.",
     "writer": 9989
+  },
+  {
+    "place": "Sources/IETF RFC 8949/IETF.RFC.8949.Decoder.swift IETF.RFC.`8949`.Decoder.item unrun",
+    "digest": "e33d5aba66f211ee",
+    "claim": "unreachable",
+    "reason": "A break token reaches item only if the reader handed it out, and Reader.enter throws for a break unless the innermost frame is breakable (Frame.isBreakable): an indefinite array, or an indefinite map before a key. items and pairs read the token there themselves and leave their loop on a break before they call item. Every other call reads at the top level, under a tag or at the value of a map, where no frame is breakable. The case stands because the switch must cover every token.",
+    "writer": 11865
   }
 ]

@@ -140,7 +140,7 @@ extension IETF.RFC.`8949`.Decoder {
         var remaining = Int.max
         if case .definite(let argument) = length {
             remaining = try count(argument, of: 1, at: start, in: reader)
-            reserve(&items, for: remaining, budget: &budget)
+            items.reserveCapacity(claim(remaining, of: &budget))
         }
         while remaining > 0 {
             let start = reader.offset
@@ -163,7 +163,7 @@ extension IETF.RFC.`8949`.Decoder {
         var remaining = Int.max
         if case .definite(let argument) = length {
             remaining = try count(argument, of: 2, at: start, in: reader)
-            reserve(&pairs, for: remaining, budget: &budget)
+            pairs.reserveCapacity(claim(remaining, of: &budget))
         }
         while remaining > 0 {
             let start = reader.offset
@@ -177,10 +177,10 @@ extension IETF.RFC.`8949`.Decoder {
         return pairs
     }
 
-    private func reserve<Element>(_ elements: inout [Element], for count: Int, budget: inout Int) {
+    private func claim(_ count: Int, of budget: inout Int) -> Int {
         let capacity = min(count, budget)
         budget -= capacity
-        elements.reserveCapacity(capacity)
+        return capacity
     }
 }
 

@@ -215,6 +215,17 @@ import Testing
         #expect(throws: EncodingError.self) { try CBOR.encode(true, representations: [form], depth: 2) }
     }
 
+    @Test
+    func `a value that a representation gives and no reader takes back is refused`() {
+        let form = CBOR.Representation(Bool.self, encode: { _ in .simple(24) }, decode: { _ in nil })
+        #expect {
+            try CBOR.encode(true, representations: [form])
+        } throws: { error in
+            guard case .invalidValue(_, let context) = error as? EncodingError else { return false }
+            return context.underlyingError as? CBOR.Error == .invalidSimple(24, at: 0)
+        }
+    }
+
     private struct Silent: Encodable {
         func encode(to encoder: any Swift.Encoder) {}
     }

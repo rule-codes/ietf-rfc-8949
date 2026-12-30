@@ -70,6 +70,13 @@ struct `IETF.RFC.8949.Token Tests` {
     }
 
     @Test
+    func `a negative NaN that no half holds keeps its sign and payload as a single`() throws {
+        let bytes = hex("faffc00001")
+        let value = try IETF.RFC.`8949`.decode(bytes)
+        #expect(try IETF.RFC.`8949`.encode(value) == bytes)
+    }
+
+    @Test
     func `every half that is a number is the same half after a double`() {
         for bits in UInt16.min ... .max {
             let half = IETF.RFC.`8949`.Half(bitPattern: bits)
