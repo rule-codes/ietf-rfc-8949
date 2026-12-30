@@ -1,47 +1,5 @@
 [
   {
-    "place": "Sources/IETF RFC 8949 Standard Library Integration/IETF.RFC.8949.Value.Decoder.swift missing unseen",
-    "digest": "b96c8e59e6002f2a-295344267c6e8ebb",
-    "claim": "safe",
-    "reason": "It only builds a case of an enum of the standard library, which stores what it is handed and tests nothing: the key asked for, and a context of codingPath and a description.",
-    "writer": 11688
-  },
-  {
-    "place": "Sources/IETF RFC 8949 Standard Library Integration/IETF.RFC.8949.Value.Decoder.swift absent unseen",
-    "digest": "52b749009a03a48a-295344267c6e8ebb",
-    "claim": "safe",
-    "reason": "It only builds a case of an enum of the standard library, which stores what it is handed and tests nothing: the type asked for, and a context of codingPath and a description.",
-    "writer": 11688
-  },
-  {
-    "place": "Sources/IETF RFC 8949 Standard Library Integration/IETF.RFC.8949.Value.Decoder.swift mismatch unseen",
-    "digest": "e84bb1d57d14b79f-080a5a377fb81448",
-    "claim": "safe",
-    "reason": "It only builds a case of an enum of the standard library, which stores what it is handed and tests nothing: the type asked for, and a context of codingPath and a description.",
-    "writer": 11688
-  },
-  {
-    "place": "Sources/IETF RFC 8949 Standard Library Integration/IETF.RFC.8949.Value.Decoder.swift corrupt unseen",
-    "digest": "a526e8d2f0b997f9-a518b15ec08c9d5a",
-    "claim": "safe",
-    "reason": "It only builds a case of an enum of the standard library, which stores what it is handed and tests nothing: a context of codingPath, a description and the error that caused it, or nil.",
-    "writer": 11688
-  },
-  {
-    "place": "Sources/IETF RFC 8949 Standard Library Integration/IETF.RFC.8949.Value.Encoder.swift invalid unseen",
-    "digest": "e695e09d72d8a05c-41db79c3643f31b5",
-    "claim": "safe",
-    "reason": "It only builds a case of an enum of the standard library, which stores what it is handed and tests nothing: the value refused, and a context of codingPath, a description and the error that caused it, or nil.",
-    "writer": 11688
-  },
-  {
-    "place": "Sources/IETF RFC 8949/IETF.RFC.8949.Reader.swift append precondition",
-    "digest": "95ae9d1d44aa8208-7de3c7c1222a91a2",
-    "claim": "safe",
-    "reason": "The branch before it, `if cursor >= count`, takes every cursor at or past the end, so here cursor is below count, which is buffer.count on the first line of this function. So Int(cursor) is a number of bytes that the buffer has.",
-    "writer": 11688
-  },
-  {
     "place": "Sources/IETF RFC 8949/IETF.RFC.8949.Reader.swift IETF.RFC.`8949`.Reader.append condition",
     "digest": "56d2d42a79135891",
     "claim": "unnoticeable",
