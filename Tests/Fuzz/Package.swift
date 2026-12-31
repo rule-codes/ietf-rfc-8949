@@ -12,19 +12,20 @@ let package = Package(
     name: "fuzz",
     platforms: [.macOS(.v27)],
     dependencies: [
-        .package(path: "../..")
+        .package(path: "../.."),
+        .package(url: "https://github.com/rule-codes/memory", branch: "main"),
     ],
     targets: [
         .target(
             name: "Fuzz Support",
-            path: "Support",
-            swiftSettings: [.enableExperimentalFeature("Extern")]
+            path: "Support"
         )
     ] + names.map { name in
         .executableTarget(
             name: name,
             dependencies: [
                 "Fuzz Support",
+                .product(name: "Memory Peak Test Support", package: "memory"),
                 .product(name: "IETF RFC 8949", package: "ietf-rfc-8949"),
             ],
             path: "Sources/\(name)",

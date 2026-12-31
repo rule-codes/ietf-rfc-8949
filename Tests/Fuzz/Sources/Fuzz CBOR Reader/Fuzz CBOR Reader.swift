@@ -1,5 +1,6 @@
 import Fuzz_Support
 import IETF_RFC_8949
+import Memory_Peak_Test_Support
 
 /// What a reader gives for a sequence of items: its tokens, with the pieces of one string joined.
 struct Reading: Equatable {
@@ -68,8 +69,8 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     let given = unsafe input(data, size)
     guard let first = given.first else { return 0 }
     let bytes = Array(given.dropFirst())
-    let whole = Memory.within(16_384 + bytes.count * 256) { Reading(bytes, piece: max(bytes.count, 1)) }
-    let pieces = Memory.within(16_384 + bytes.count * 256) { Reading(bytes, piece: Int(first % 32) + 1) }
+    let whole = Memory.Peak.within(Cardinal(UInt(16_384 + bytes.count * 256))) { Reading(bytes, piece: max(bytes.count, 1)) }
+    let pieces = Memory.Peak.within(Cardinal(UInt(16_384 + bytes.count * 256))) { Reading(bytes, piece: Int(first % 32) + 1) }
     require(pieces == whole, "bytes in pieces are read as other tokens: \(pieces) and \(whole)")
 
     let again = Reading(whole.written, piece: max(bytes.count, 1))

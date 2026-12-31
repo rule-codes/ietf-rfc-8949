@@ -1,5 +1,6 @@
 import Fuzz_Support
 import IETF_RFC_8949
+import Memory_Peak_Test_Support
 
 /// Reads one item as a tree, within a fixed multiple of the input's size in memory. What was read is written in both
 /// serializations, and reads back as the same value.
@@ -8,7 +9,7 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     let bytes = unsafe input(data, size)
     let value: IETF.RFC.`8949`.Value
     do throws(IETF.RFC.`8949`.Error) {
-        value = try Memory.within(16_384 + bytes.count * 256) { () throws(IETF.RFC.`8949`.Error) in
+        value = try Memory.Peak.within(Cardinal(UInt(16_384 + bytes.count * 256))) { () throws(IETF.RFC.`8949`.Error) in
             try IETF.RFC.`8949`.decode(bytes)
         }
     } catch {
