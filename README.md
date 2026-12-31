@@ -18,6 +18,27 @@ Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; t
 
 `.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`
 
+## Start
+
+One annotation reads and writes a type as CBOR, on the bytes and without a tree in between. It needs coder with `traits: ["Macros"]` and its product `Coder Format Macros`.
+
+```swift
+import Coder_Format_Macros
+import Coder_Macros
+import IETF_RFC_8949
+
+@Coded(IETF.RFC.`8949`.Format.self, nulls: .omitted)
+struct Key: IETF.RFC.`8949`.Coded {
+    @Named("kty", number: 1) var type: Int
+    @Named("crv", number: -1) var curve: Int?
+}
+
+let bytes = try Key.write(Key(type: 1, curve: 6))
+let key = try Key.read(bytes.span)
+```
+
+A type that is JSON too takes `@Coded` from the product `JSON Macros` of json, written the same way.
+
 ## Products
 
 - `IETF RFC 8949` (library)
