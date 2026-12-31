@@ -77,7 +77,7 @@ extension IETF.RFC.`8949`.Reader {
         let piece = content < UInt64(rest.count) ? rest.prefix(Int(content)) : rest
         cursor &+= UInt(piece.count)
         content = content > UInt64(piece.count) ? content - UInt64(piece.count) : 0
-        if content == 0, chunked == nil { endItem() }
+        if content == 0, chunked == nil { frames.endItem() }
         return .content(piece)
     }
 
@@ -101,7 +101,7 @@ extension IETF.RFC.`8949`.Reader {
             switch (chunked, token) {
             case (_, .break):
                 self.chunked = nil
-                endItem()
+                frames.endItem()
 
             case (.bytes, .bytes(.definite(let length))), (.text, .text(.definite(let length))):
                 content = length.value
@@ -113,11 +113,11 @@ extension IETF.RFC.`8949`.Reader {
         }
         switch token {
         case .unsigned, .negative, .simple, .half, .single, .double:
-            endItem()
+            frames.endItem()
 
         case .bytes(.definite(let length)), .text(.definite(let length)):
             content = length.value
-            if content == 0 { endItem() }
+            if content == 0 { frames.endItem() }
 
         case .bytes(.indefinite), .text(.indefinite):
             chunked = token
@@ -140,22 +140,13 @@ extension IETF.RFC.`8949`.Reader {
         case .break:
             guard frames.last?.isBreakable == true else { throw .unexpectedIndefinite(at: offset) }
             _ = frames.popLast()
-            endItem()
+            frames.endItem()
         }
     }
 
     private mutating func open(_ frame: Frame, isEmpty: Bool = false) throws(IETF.RFC.`8949`.Error) {
         guard frames.count < Int(clamping: depth) else { throw .depth(at: offset) }
-        if isEmpty { endItem() } else { frames.append(frame) }
-    }
-
-    private mutating func endItem() {
-        while let frame = frames.popLast() {
-            if let next = frame.afterItem {
-                frames.append(next)
-                return
-            }
-        }
+        if isEmpty { frames.endItem() } else { frames.append(frame) }
     }
 }
 

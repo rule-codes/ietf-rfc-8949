@@ -34,6 +34,15 @@ extension IETF.RFC.`8949`.Reader.Frames {
         count -= 1
         return last
     }
+
+    mutating func endItem() {
+        while let frame = popLast() {
+            if let next = frame.afterItem {
+                append(next)
+                return
+            }
+        }
+    }
 }
 
 extension IETF.RFC.`8949`.Reader.Frames: Swift.Hashable {

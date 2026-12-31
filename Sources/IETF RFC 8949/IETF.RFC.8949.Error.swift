@@ -21,6 +21,12 @@ extension IETF.RFC.`8949` {
         case depth(at: Int)
 
         case trailingBytes(at: Int)
+
+        case mismatch(expected: String, at: Int)
+
+        case missingKey(String, at: Int)
+
+        case unknownCase(String, at: Int)
     }
 }
 

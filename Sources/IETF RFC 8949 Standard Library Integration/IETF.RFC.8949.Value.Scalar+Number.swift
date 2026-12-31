@@ -8,13 +8,7 @@ extension FixedWidthInteger {
         if let argument = UInt64(exactly: magnitude) {
             return isNegative ? .negative(argument) : .unsigned(argument)
         }
-        var digits: [UInt8] = []
-        digits.reserveCapacity(16)
-        for shift in stride(from: 120, through: 0, by: -8) {
-            let digit = UInt8(truncatingIfNeeded: magnitude >> shift)
-            if digit != 0 || !digits.isEmpty { digits.append(digit) }
-        }
-        return .tagged(isNegative ? 3 : 2, .bytes(digits))
+        return .tagged(isNegative ? 3 : 2, .bytes(magnitude.digits))
     }
 
     static func read(_ item: IETF.RFC.`8949`.Value) throws(IETF.RFC.`8949`.Value.Refusal) -> Self {
@@ -31,15 +25,6 @@ extension FixedWidthInteger {
             }
         guard let number else { throw .range }
         return number
-    }
-}
-
-extension UInt128 {
-
-    fileprivate init?(digits: [UInt8]) {
-        let digits = digits.drop { $0 == 0 }
-        guard digits.count <= Self.bitWidth / 8 else { return nil }
-        self = digits.reduce(0) { $0 << 8 | Self($1) }
     }
 }
 
