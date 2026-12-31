@@ -23,6 +23,24 @@ struct `Fuzz Tests` {
     }
 
     @Test
+    func `the stream passes over random bytes that the decoder reads, and refuses the rest`() {
+        var random = Random.Splitmix64(seed: 0x5eed)
+        for _ in 0..<50_000 {
+            let bytes = random.bytes(upTo: 12)
+            var refusal: IETF.RFC.`8949`.Error?
+            do throws(IETF.RFC.`8949`.Error) { _ = try IETF.RFC.`8949`.decode(bytes) } catch { refusal = error }
+            if case .duplicateKey = refusal { continue }
+            var isPassed = false
+            do throws(IETF.RFC.`8949`.Error) {
+                var stream = IETF.RFC.`8949`.Stream(bytes.span)
+                try stream.skip()
+                isPassed = stream.isAtEnd
+            } catch {}
+            #expect(isPassed == (refusal == nil), "\(bytes)")
+        }
+    }
+
+    @Test
     func `nesting past the limit is refused, not followed`() {
         let deep = [UInt8](repeating: 0x81, count: 100_000) + [0x00]
         #expect(throws: IETF.RFC.`8949`.Error.self) { try IETF.RFC.`8949`.decode(deep) }
