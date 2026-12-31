@@ -1,12 +1,15 @@
 import Byte
 import Coder
-public import Coder_Test_Support
-public import IETF_RFC_8949
+import Coder_Test_Support
+import IETF_RFC_8949
 import Testing
 
 private typealias CBOR = IETF.RFC.`8949`
 
-extension Coder::Coder.Sampled: IETF.RFC.`8949`.Coded {}
+private enum Step: String, IETF.RFC.`8949`.Coded {
+    case first
+    case second = "the second"
+}
 
 private func bytes<T: IETF.RFC.`8949`.Coded>(_ value: T) throws -> [UInt8] { try T.write(value) }
 
@@ -28,6 +31,8 @@ private func read<T: IETF.RFC.`8949`.Coded>(_ bytes: [UInt8], as type: T.Type = 
 
     @Test func `each type of the shared list reads back what it wrote, in the preferred form`() throws {
         try check(Coder::Coder.members)
+        try check(Coder::Coder.Sample([Step.first, .second]))
+        try check(Coder::Coder.Sample([[Step.first: [1], .second: []]]))
     }
 
     @Test func `an integer past sixty-four bits is a bignum, and a value outside its type is refused`() throws {
@@ -64,7 +69,7 @@ private func read<T: IETF.RFC.`8949`.Coded>(_ bytes: [UInt8], as type: T.Type = 
     @Test func `a value of the wrong count, order, case or key is refused at its place`() throws {
         #expect(throws: CBOR.Error.mismatch(expected: "an array of 3 elements", at: 0)) { try read([0x81, 1], as: InlineArray<3, Int>.self) }
         #expect(throws: CBOR.Error.mismatch(expected: "a lower bound not above the upper bound", at: 0)) { try read([0x82, 2, 1], as: Range<Int>.self) }
-        #expect(throws: CBOR.Error.mismatch(expected: "Sampled", at: 0)) { try read([0x61, 0x61], as: Coder::Coder.Sampled.self) }
+        #expect(throws: CBOR.Error.mismatch(expected: "Step", at: 0)) { try read([0x61, 0x61], as: Step.self) }
         #expect(throws: CBOR.Error.duplicateKey(at: 3)) { try read([0xa2, 1, 1, 1, 2], as: [Int: Int].self) }
         #expect(throws: CBOR.Error.mismatch(expected: "Bool", at: 0)) { try read([0], as: Bool.self) }
         #expect(throws: CBOR.Error.mismatch(expected: "map", at: 0)) { try read([0x80], as: [Int: Int].self) }
