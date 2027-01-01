@@ -37,6 +37,8 @@ let bytes = try Key.write(Key(type: 1, curve: 6))
 let key = try Key.read(bytes.span)
 ```
 
+An enum is its raw value, or else its case: `case nothing` is the text `nothing`, and `case circle(radius: Double)` a map from `circle` to a map of its values. `@Named("ES256", number: -7)` writes the case as the number.
+
 A type that is JSON too takes `@Coded` from the product `JSON Macros` of json, written the same way.
 
 ## Products

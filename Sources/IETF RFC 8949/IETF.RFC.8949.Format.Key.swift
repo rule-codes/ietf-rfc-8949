@@ -6,3 +6,14 @@ extension IETF.RFC.`8949`.Format {
         case other
     }
 }
+
+extension IETF.RFC.`8949`.Format.Key: CustomStringConvertible {
+
+    public var description: String {
+        switch self {
+        case .text(let text): text
+        case .integer(let number): "\(number)"
+        case .other: "a key that is no text or integer"
+        }
+    }
+}

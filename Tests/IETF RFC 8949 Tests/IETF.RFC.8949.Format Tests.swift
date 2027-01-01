@@ -40,10 +40,34 @@
     }
 
     @Coded(CBOR.Format.self)
-    private enum Figure: CBOR.Coded, Equatable {
+    private enum Figure: CBOR.Coded, Coder::Coder.Figure {
         case circle(radius: Double)
         case label(String, at: [Int])
+        case weight(Int?)
         case nothing
+    }
+
+    @Coded(CBOR.Format.self)
+    private enum Signal: CBOR.Coded, Coder::Coder.Signal {
+        case red, green
+    }
+
+    @Coded(CBOR.Format.self)
+    private enum Word: String, CBOR.Coded, Coder::Coder.Ranked {
+        case low
+        case high = "the highest"
+    }
+
+    @Coded(CBOR.Format.self)
+    private enum Number: Int, CBOR.Coded, Coder::Coder.Ranked {
+        case low
+        case high = 9
+    }
+
+    @Coded(CBOR.Format.self)
+    private enum Algorithm: CBOR.Coded, Equatable {
+        @Named("ES256", number: -7) case es256
+        @Named("other", number: 1) case other(name: String)
     }
 
     @Coded(CBOR.Format.self)
@@ -83,13 +107,33 @@
             #expect(try read([0xa1, 0x01, 0x01], as: Key.self) == Key(type: 1, curve: nil, x: nil))
         }
 
-        @Test func `an enum is a map of its case`() throws {
-            for figure in [Figure.circle(radius: 2.5), .label("x", at: [1]), .nothing] {
-                #expect(try read(Figure.write(figure), as: Figure.self) == figure)
-            }
+        @Test func `each kind of enum of the shared list is a member of a derived record`() throws {
+            try check(Coder::Coder.cases(Figure.self, Signal.self, Word.self, Number.self))
+        }
+
+        @Test func `a case with values is a map from its name to its values, and one without is its name`() throws {
             #expect(try CBOR.decode(Figure.write(.label("x", at: [1]))) == ["label": ["_0": "x", "at": [1]]])
-            let square = try CBOR.encode(["square": [:]])
-            #expect(throws: CBOR.Error.self) { try Figure.read(square.span) }
+            #expect(try CBOR.decode(Figure.write(.nothing)) == "nothing")
+            #expect(try CBOR.decode(Signal.write(.green)) == "green")
+            #expect(try CBOR.decode(Word.write(.high)) == "the highest")
+            #expect(try Number.write(.high) == [9])
+        }
+
+        @Test func `a case with a number is that number`() throws {
+            #expect(try Algorithm.write(.es256) == [0x26])
+            #expect(try read([0x26], as: Algorithm.self) == .es256)
+            #expect(try CBOR.decode(Algorithm.write(.other(name: "x"))) == [1: ["name": "x"]])
+            #expect(try read(Algorithm.write(.other(name: "x")), as: Algorithm.self) == .other(name: "x"))
+        }
+
+        @Test func `an unknown case is an error that names it`() throws {
+            #expect(throws: CBOR.Error.unknownCase("blue", at: 5)) { try read(String.write("blue"), as: Signal.self) }
+            #expect(throws: CBOR.Error.unknownCase("middle", at: 7)) { try read(String.write("middle"), as: Word.self) }
+            #expect(throws: CBOR.Error.unknownCase("4", at: 1)) { try read([4], as: Number.self) }
+            #expect(throws: CBOR.Error.unknownCase("-8", at: 1)) { try read([0x27], as: Algorithm.self) }
+            #expect(throws: CBOR.Error.unknownCase("square", at: 8)) { try read(CBOR.encode(["square": [:]]), as: Figure.self) }
+            #expect(throws: CBOR.Error.unknownCase("a key that is no text or integer", at: 2)) { try read([0xa1, 0xf6, 0xf6], as: Figure.self) }
+            #expect(throws: CBOR.Error.unknownCase("no case", at: 0)) { try read([0xf6], as: Signal.self) }
         }
 
         @Test func `an unknown member of any form is passed over, a missing and a repeated one are refused`() throws {
