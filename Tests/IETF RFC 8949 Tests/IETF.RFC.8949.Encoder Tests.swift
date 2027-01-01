@@ -1,5 +1,6 @@
 import IETF_RFC_8949
 import Random
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 extension Random.Splitmix64 {
@@ -32,7 +33,7 @@ private func nested(_ levels: Int, _ wrap: (IETF.RFC.`8949`.Value) -> IETF.RFC.`
     return value
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `IETF.RFC.8949.Encoder Tests` {
     private typealias CBOR = IETF.RFC.`8949`
 

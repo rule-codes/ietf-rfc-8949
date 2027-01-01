@@ -32,6 +32,7 @@ let package = Package(
             traits: [.trait(name: "Macros", condition: .when(traits: ["Macros"]))]
         ),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -60,6 +61,7 @@ let package = Package(
                 .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Macros"])),
                 .product(name: "Coder Test Support", package: "coder"),
                 .product(name: "Random", package: "random"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
         .testTarget(

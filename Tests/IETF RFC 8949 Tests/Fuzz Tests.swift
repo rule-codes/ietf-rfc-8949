@@ -1,5 +1,6 @@
 import IETF_RFC_8949
 import Random
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 extension Random.Splitmix64 {
@@ -8,7 +9,7 @@ extension Random.Splitmix64 {
     }
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Fuzz Tests` {
     @Test
     func `random bytes are decoded or refused, never crash`() {

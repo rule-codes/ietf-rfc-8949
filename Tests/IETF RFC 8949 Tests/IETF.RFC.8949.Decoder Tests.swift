@@ -1,4 +1,5 @@
 import IETF_RFC_8949
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 #if os(Linux)
@@ -17,7 +18,7 @@ import Testing
     }
 #endif
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `IETF.RFC.8949.Decoder Tests` {
 
     @Test(arguments: [3, Ordinal(UInt(Int.max)), Ordinal(UInt.max)])
