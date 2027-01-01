@@ -1,4 +1,5 @@
 public import Cardinal
+public import Coder
 
 extension IETF.RFC.`8949` {
 
@@ -109,6 +110,24 @@ extension IETF.RFC.`8949`.Stream {
         } catch {
             throw .invalidUTF8(at: start)
         }
+    }
+
+    @_lifetime(self: copy self)
+    public mutating func textual<Value: Coder::Coder.Textual>() throws(IETF.RFC.`8949`.Error) -> Value {
+        let start = offset
+        let text = try text()
+        do throws(Coder::Coder.Refusal) {
+            return try Value(coded: text)
+        } catch {
+            throw .mismatch(expected: error.expected, at: start)
+        }
+    }
+
+    @_lifetime(self: copy self)
+    public mutating func pass(tag number: UInt64) throws(IETF.RFC.`8949`.Error) {
+        guard major == 6 else { return }
+        let start = offset
+        guard try head().argument == number else { throw .mismatch(expected: "tag \(number)", at: start) }
     }
 
     @_lifetime(self: copy self)
