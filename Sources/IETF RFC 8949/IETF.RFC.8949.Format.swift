@@ -21,6 +21,13 @@ extension IETF.RFC.`8949`.Format: Coder::Coder.Format {
         return try key(from: &input)
     }
 
+    public static func name(_ input: inout Input) throws(Failure) -> Key? {
+        switch input.major {
+        case 0, 1, 3: try key(from: &input)
+        default: nil
+        }
+    }
+
     public static func key(from input: inout Input) throws(Failure) -> Key {
         switch input.major {
         case 3: return .text(try input.text())
@@ -65,6 +72,11 @@ extension IETF.RFC.`8949`.Format: Coder::Coder.Format {
 
     @inlinable
     public static func write(_ name: borrowing Coder::Coder.Name, _ writing: inout Void, into buffer: inout Buffer) throws(Failure) {
+        try write(name, into: &buffer)
+    }
+
+    @inlinable
+    public static func write(_ name: borrowing Coder::Coder.Name, into buffer: inout Buffer) throws(Failure) {
         if let number = name.number { buffer.append(integer: number) } else { buffer.append(text: name.text) }
     }
 
