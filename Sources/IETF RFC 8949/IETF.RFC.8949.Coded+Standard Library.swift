@@ -248,7 +248,7 @@ extension Set: IETF.RFC.`8949`.Coded where Element: IETF.RFC.`8949`.Coded {
         elements.reserveCapacity(output.count)
         for element in copy output { elements.append((try Element.write(element), element)) }
         elements.sort { $0.bytes.lexicographicallyPrecedes($1.bytes) }
-        try [Element].serialize(elements.map(\.element), into: &buffer)
+        try [Element].serialize(elements.map { $0.element }, into: &buffer)
     }
 }
 
